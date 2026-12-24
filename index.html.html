@@ -24,6 +24,8 @@ canvas{width:100%;height:440px;display:block;touch-action:none;cursor:crosshair}
 input[type=range]{width:100%;padding:0}
 #msg{min-height:20px;color:var(--a)}
 #acc,#fg{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#title{height:44px;overflow:hidden;align-content:start}#clock{min-width:9em}#desc:empty{display:none}
+[id^=pi]{flex:1;min-width:0}[id^=pi] div,#tot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pos button{flex:none;width:96px}
+#clock{width:100%;white-space:nowrap;overflow:hidden}#msg{height:40px;overflow:hidden}#est p{height:40px;overflow:hidden}
 </style></head><body>
 <header><b class="z">BANANS</b><span id="acc"></span><span id="fg"></span>
 <span class="row"><span id="clock" class="m"></span><select id="spd" aria-label="Скорость"><option value="0">Пауза</option><option value="1" selected>1 мин/с</option><option value="15">15 мин/с</option><option value="60">1 ч/с</option><option value="1440">1 день/с</option></select><button id="hb">История</button><button id="reset">Новая игра</button></span></header>
@@ -223,7 +225,7 @@ const pnl=q=>q.size*(by(q.n).p-q.e)*q.d;
 const say=s=>$("msg").textContent=s;
 function close(q,why){const a=by(q.n),fee=q.size*a.p*ff(a,q.lv),back=why=="Ликвидация"?0:q.x?q.m+pnl(q)-fee:Math.max(0,q.m+pnl(q)-fee);cash=Math.max(0,cash+back);const res=back-(q.paid??q.m+q.size*q.e*ff(a,q.lv));if(why!="Ликвидация")ST.fee+=fee;if((why=="Ликвидация"||why=="Стоп-лосс")&&res<0)ST.stop-=res;log(`Фьючерс: ${why.toLowerCase()}, ${q.d>0?"лонг":"шорт"} ${q.n} ×${q.lv}, ${fmt(q.e)} → ${fmt(a.p)}`,res);pos.splice(pos.indexOf(q),1);say(`${why}: ${q.n}, вернулось ${fmt(back)} USDT`);drawPos()}
 let cur=A[0],mode="S",tf="15m",kind=0,tool="",draws={},zoom=80,off=0,mouse=null,first=null;
-const on={"MA20":1,"EMA50":0,"Боллинджер":0,"VWAP":0,"Объём":1,"RSI":0,"MACD":0,"Зоны":1};
+const on={"MA20":1,"EMA50":0,"Боллинджер":0,"VWAP":0,"Объём":1,"RSI":0,"MACD":0};
 const TF={"1м":1,"5м":5,"15м":15,"1ч":60,"4ч":240,"1д":1440,"1н":10080,"1мес":43200};tf="15м";
 const fmt=v=>v>=1000?v.toLocaleString("ru",{maximumFractionDigits:2}):v>=1?v.toFixed(2):v.toPrecision(4);
 const cap=v=>v>=1e12?(v/1e12).toFixed(2)+" трлн":v>=1e9?(v/1e9).toFixed(1)+" млрд":v>=1e7?(v/1e6).toFixed(0)+" млн":v>=1e6?(v/1e6).toFixed(2)+" млн":(v/1e3).toFixed(0)+" тыс";
@@ -295,7 +297,6 @@ function draw(){
  pos.filter(q=>q.n==cur.n).forEach(q=>{tag(q.e,am,"Вход ×"+q.lv+pc(q.e,q.d));tag(q.e*(1-q.d*.95/q.lv),r,"Ликвидация")});
  /* рисунки привязаны к времени и цене */
  const tx=t=>{const k=t/TF[tf];let i=all.findIndex(q=>q.k>=Math.floor(k));return X(i<0?N-1:i)};
- if(on["Зоны"]){x2.save();x2.beginPath();x2.rect(0,0,W-70,mh);x2.clip();(cur.Z||[]).forEach(q=>{x2.globalAlpha=.08+q.w*.04;x2.fillStyle=q.d>0?g:r;x2.fillRect(0,Y(q.hi),W-70,Math.max(2,Y(q.lo)-Y(q.hi)));x2.globalAlpha=.8;x2.fillText(q.n,4,Y(q.hi)+11)});x2.restore()}
  orders.filter(o=>o.n==cur.n).forEach(o=>tag(o.px,am,(o.d>0?"Лимит покупка ":"Лимит продажа ")+fmt(o.px)));
  (draws[cur.n]||[]).forEach(d=>{if(d.type=="h")tag(d.p,"#3b82f6",fmt(d.p));else seg(tx(d.t),Y(d.p),tx(d.t2),Y(d.p2),"#3b82f6")});
  if(mouse&&mouse.y<mh){const i=Math.max(b,Math.min(e-1,b+(mouse.x/w|0)-shift)),q=abs(i);seg(mouse.x,0,mouse.x,Hh,m);seg(0,mouse.y,W-70,mouse.y,m);
@@ -312,7 +313,8 @@ function drawPos(){drawOrders();
  const k=items.map(x=>x.n+(x.s?"s":x.i)).join();
  if(k!=sig){sig=k;$("pos").innerHTML=items.map((x,j)=>`<div class="it" data-n="${x.n}"><span id="pi${j}"></span><button ${x.s?`data-s="${x.n}"`:`data-f="${x.i}"`}>${x.s?"Продать всё":"Закрыть"}</button></div>`).join("")||'<p class="m">Открытых позиций нет.</p>'}
  let sum=0;items.forEach((x,j)=>{const a=by(x.n),q=x.q,p=x.s?x.h.q*a.p-x.h.cost:pnl(q),base=x.s?x.h.cost:q.m,cl=p<0?"r":"g",sg=p<0?"−":"+";sum+=p;
-  $("pi"+j).innerHTML=`<b>${x.n}</b> ${x.s?"спот":(q.d>0?"лонг":"шорт")+" ×"+q.lv+(q.x?" кросс":" изол.")} <b class="${cl}">${sg}${fmt(Math.abs(p))} (${sg}${Math.abs(p/base*100).toFixed(1)}%)</b><br>Вход <b>${fmt(x.s?x.h.cost/x.h.q:q.e)}</b> → сейчас <b>${fmt(a.p)}</b><br>${x.s?"Куплено":"Объём"}: <b>${qf(x.s?x.h.q:q.size)} ${x.n}</b> на <b>${fmt(x.s?x.h.cost:q.size*q.e)} USDT</b><br><small class="m">${x.s?"стоимость сейчас "+fmt(x.h.q*a.p)+" USDT":"маржа "+fmt(q.m)+", ликвидация "+liqText(q)+(q.sl?", стоп "+fmt(q.sl):"")+(q.tp?", тейк "+fmt(q.tp):"")}</small>`});
+  const L=[`<b>${x.n}</b> ${x.s?"спот":(q.d>0?"лонг":"шорт")+" ×"+q.lv+(q.x?" кросс":" изол.")}`,`<b class="${cl}">${sg}${fmt(Math.abs(p))} USDT (${sg}${Math.abs(p/base*100).toFixed(1)}%)</b>`,`Вход <b>${fmt(x.s?x.h.cost/x.h.q:q.e)}</b>`,`Сейчас <b>${fmt(a.p)}</b>`,`${x.s?"Куплено":"Объём"}: <b>${qf(x.s?x.h.q:q.size)}</b>`,`На сумму <b>${fmt(x.s?x.h.cost:q.size*q.e)} USDT</b>`,...(x.s?[`Стоимость ${fmt(x.h.q*a.p)} USDT`]:[`Маржа ${fmt(q.m)}`,`Ликвидация ${liqText(q)}`,`Стоп ${q.sl?fmt(q.sl):"—"}`,`Тейк ${q.tp?fmt(q.tp):"—"}`])];
+  $("pi"+j).innerHTML=L.map(t=>`<div>${t}</div>`).join("")});
  $("tot").innerHTML=items.length?`<b class="${sum<0?"r":"g"}">${sum<0?"−":"+"}${fmt(Math.abs(sum))} USDT</b>`:""}
 function ui(){
  const eq=cash+Object.entries(hold).reduce((s,[n,h])=>s+h.q*by(n).p,0)+pos.reduce((s,q)=>s+(q.x?q.m+pnl(q):Math.max(0,q.m+pnl(q))),0)+reserved();

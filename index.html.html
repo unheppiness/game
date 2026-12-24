@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BANANS — биржевой симулятор</title>
+<meta name="claude:search" content="Игра-симулятор трейдинга на вымышленной бирже BANANS. Свечной график, спот и фьючерсы с плечом, 50 криптовалют и 30 акций, новости и индекс страха и жадности. Цель — заработать 1 000 000 USDT.">
+<style>
+:root{--bg:#f3f5f9;--p:#fff;--t:#172033;--m:#66728a;--l:#dde2ec;--a:#a86400;--g:#078a73;--r:#d13c4b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101522;--p:#171e2e;--t:#dce3f0;--m:#8490a8;--l:#28324a;--a:#f2b33d;--g:#22ab94;--r:#f23645;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101522;--p:#171e2e;--t:#dce3f0;--m:#8490a8;--l:#28324a;--a:#f2b33d;--g:#22ab94;--r:#f23645;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;background:var(--p);border:1px solid var(--l);border-radius:6px;padding:6px 10px;min-width:0}
+button{cursor:pointer}button.on{border-color:var(--a);color:var(--a)}
+header,.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}header{padding:8px;justify-content:space-between}
+b.z{color:var(--a);font-size:20px}
+main{display:grid;gap:8px;padding:0 8px 16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 340px}}
+section{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:8px;min-width:0}
+canvas{width:100%;height:440px;display:block;touch-action:none;cursor:crosshair}
+.g{color:var(--g)}.r{color:var(--r)}.m{color:var(--m)}
+.it{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--l);cursor:pointer}
+.scroll{max-height:250px;overflow:auto}
+.buy{background:var(--g);color:#fff;flex:1}.sell{background:var(--r);color:#fff;flex:1}
+input[type=range]{width:100%;padding:0}
+#msg{min-height:20px;color:var(--a)}
+#acc,#fg{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#title{height:44px;overflow:hidden;align-content:start}#clock{min-width:9em}#desc:empty{display:none}
+</style></head><body>
+<header><b class="z">BANANS</b><span id="acc"></span><span id="fg"></span>
+<span class="row"><span id="clock" class="m"></span><select id="spd" aria-label="Скорость"><option value="0">Пауза</option><option value="1" selected>1 мин/с</option><option value="15">15 мин/с</option><option value="60">1 ч/с</option><option value="1440">1 день/с</option></select><button id="hb">История</button><button id="reset">Новая игра</button></span></header>
+<dialog id="hd" style="width:94%;max-width:560px;max-height:85%;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:8px;padding:10px"><div class="row" style="justify-content:space-between"><b>История сделок</b><button id="hx">Закрыть</button></div><div id="hs"></div><div id="hl"></div></dialog>
+<main><div style="display:grid;gap:8px;min-width:0;align-content:start">
+<section><div class="row" id="title"></div><div class="row" id="tfs"></div><div class="row" id="inds"></div><div class="row" id="tools"></div><canvas id="c"></canvas></section><section id="desc"></section>
+<section><b>Мои позиции</b> <span id="tot"></span><div id="pos"></div><div id="ords"></div></section>
+<section><div class="row"><button id="mS">Спот</button><button id="mF">Фьючерсы</button><span class="m" id="fee"></span></div>
+<p><label>Сумма, USDT (для фьючерсов это маржа) <input id="amt" type="number" min="1" value="100"></label></p>
+<div class="row" id="pct"></div>
+<p class="row" id="lmt"><input id="lp" inputmode="decimal" placeholder="Лимитная цена (пусто = по рынку)" style="flex:1"></p>
+<div id="fut"><div class="row"><button id="xi">Изолированная</button><button id="xc">Кросс</button></div><p>Плечо <b id="lv"></b><input id="lev" type="range" min="2" value="2" aria-label="Плечо"></p><div class="row"><input id="sl" inputmode="decimal" placeholder="Стоп-лосс (цена)"><input id="tp" inputmode="decimal" placeholder="Тейк-профит (цена)"></div><div id="est"></div></div>
+<p class="row"><button class="buy" id="buy"></button><button class="sell" id="sell"></button></p><div id="msg" role="status"></div></section>
+</div>
+<div style="display:grid;gap:8px;min-width:0;align-content:start">
+<section><div class="row"><input id="q" placeholder="Поиск тикера" style="flex:1"><button id="kc">Крипта</button><button id="ks">Акции</button><button id="km">Микро-мемы</button></div><div class="scroll" id="list"></div></section>
+<section><b>Новости</b><div class="scroll" id="news"></div></section></div></main>
+<script>
+const $=id=>document.getElementById(id),R=Math.random,G=()=>Math.sqrt(-2*Math.log(R()||1e-9))*Math.cos(6.283*R()),pick=a=>a[R()*a.length|0];
+const C="BTC 64000 1300 200,ETH 3100 370 200,BNB 620 90 100,SOL 150 70 100,XRP .55 31 100,ADA .45 16 75,DOGE .14 20 75,TRX .12 10 75,AVAX 34 13 75,LINK 14 8 75,DOT 6.5 9 75,TON 6 15 75,LTC 82 6 75,BCH 420 8 75,NEAR 5.2 5.6 50,UNI 8 4.8 50,ICP 9 4 50,APT 8 4 50,ATOM 7 2.7 50,XLM .1 2.9 50,ETC 25 3.7 50,FIL 5 2.8 50,ARB .9 2.6 50,OP 2 2.2 50,SUI 1.2 3 50,INJ 22 2 50,HBAR .08 2.9 50,VET .03 2.4 50,AAVE 95 1.4 50,MKR 2400 2.2 50,RNDR 8 3 25,GRT .22 2 25,ALGO .17 1.4 25,SEI .45 1.3 25,TIA 7 1.3 25,FTM .7 1.9 25,SAND .4 .9 25,MANA .4 .8 25,PEPE .000009 3.8 20,SHIB .000022 13 20,WIF 2.4 2.4 20,BONK .000025 1.6 20,FLOKI .00018 .9 10,ORDI 38 .8 10,JUP .9 1.2 10,PYTH .35 .5 10,BOME .009 .5 5,TURBO .004 .25 5,MOG .0000012 .045 5,PONKE .35 .012 5";
+const S="AAPL 210 3200 50,MSFT 440 3300 50,NVDA 120 2900 25,GOOGL 175 2100 50,AMZN 185 1900 50,META 500 1300 25,TSLA 240 760 20,TSM 170 880 25,AVGO 160 750 25,BRK 440 950 50,LLY 850 800 25,JPM 210 600 50,V 270 550 50,WMT 70 560 50,XOM 115 510 25,UNH 500 460 25,MA 450 420 50,ORCL 140 390 25,COST 850 380 50,HD 360 360 25,PG 165 390 50,JNJ 155 370 50,NFLX 650 280 20,AMD 160 260 20,KO 65 280 50,BAC 40 310 25,CRM 260 250 20,INTC 31 130 10,COIN 230 57 5,PLTR 30 70 10";
+let H=[],ST={win:0,loss:0,stop:0,fee:0};
+const sign=v=>`<b class="${v<0?"r":"g"}">${v<0?"−":"+"}${fmt(Math.abs(v))}</b>`;
+function log(txt,p){H.unshift({T,txt,p});H.length=Math.min(H.length,500);if(p>0)ST.win+=p;else if(p<0)ST.loss-=p}
+function drawHist(){const eq=cash+Object.entries(hold).reduce((s,[n,h])=>s+h.q*by(n).p,0)+pos.reduce((s,q)=>s+(q.x?q.m+pnl(q):Math.max(0,q.m+pnl(q))),0)+reserved();
+ $("hs").innerHTML=`<p>Итог с открытыми позициями: ${sign(eq-1000)} USDT<br>Закрытые сделки, чистыми: ${sign(ST.win-ST.loss)}<br>Всего прибыли: ${sign(ST.win)}<br>Всего убытков: ${sign(-ST.loss)}<br>из них на стопах и ликвидациях: ${sign(-ST.stop)}<br>Комиссии и фандинг (уже учтены): <b>${fmt(ST.fee)}</b></p>`;
+ $("hl").innerHTML=H.map(x=>`<div class="it"><span>${x.txt}<br><small class="m">${stamp(x.T)}</small></span><span>${x.p==null?"":sign(x.p)}</span></div>`).join("")||'<p class="m">Сделок пока нет.</p>'}
+let T=0,cash=1000,hold={},pos=[],news=[],won=false,A=[];
+function mk(str,st){str.split(",").forEach(x=>{const[n,p,c,l]=x.split(" ");const cr=!st;A.push({n,p:+p,sup:c*1e9/p,c0:c*1e9,st,max:+l,sd:st?(l>=50?.014:l>=20?.025:.045):(l>=100?.03:l>=50?.05:l>=20?.075:.12),ema:+p,an:+p,reg:0,left:0,vm:1,boost:0,bl:0,pd:0,d0:+p,b:cr?1:.9})})}
+const MC="KVAK .0012 .001,HOMYAK .00004 .004,BABKA .003 .005,SHAURMA .0005 .0018,KOTLETA .008 .0032,GIGAGUS .0002 .0009,NOSOK .00006 .0007,CHEBUR .0015 .0025,DEDINSIDE .0007 .0041,MOONPES .00009 .0012";
+function mkm(){MC.split(",").forEach(x=>{const[n,p,c]=x.split(" ");mk(n+" "+p+" "+c+" 3",0);Object.assign(A[A.length-1],{mc:1,sd:.18,b:.5})})}
+let rate=4.5;
+mk(C,0);mk(S,1);mkm();
+function start(){A.forEach(a=>{if(!a.st&&!a.mc){a.p=a.n=="BTC"?22000:a.p*.4;a.ema=a.an=a.d0=a.p}})}start();
+const by=n=>A.find(a=>a.n==n),mood={0:0,1:0},ms={0:0,1:0};
+const weekend=t=>((Math.floor(t/1440)%7)+7)%7>4;
+/* режимы: 0 боковик, 1 тренд вверх, 2 тренд вниз, 3 коррекция/откат */
+let br=0;
+const rnd=(x,y)=>x+R()*(y-x);
+/* волны: [минут, изменение за минуту, тип] */
+function waves(L,n,up,pull,side){const o=[],leg=(d,g,t)=>{const m=rnd(...d)*1440|0;o.push([m,g/m,t])},net=L/n;
+ for(let i=0;i<n;i++){const back=Math.abs(net)*rnd(.3,.7)*Math.sign(net);leg(up,net+back,"u");leg(pull,-back,"p");leg(side,0,"s")}return o}
+function moon(a,why){if(a.legs||a.dead||a.fud||a.rugAt)return false;
+ const r=R(),x=r<.5?rnd(4,30):r<.82?rnd(30,300):Math.exp(rnd(Math.log(300),Math.log(10000))),L=Math.min(Math.log(x),Math.log(lim(a)*.9/a.p));
+ if(L<1.1)return false;a.legs=waves(L,x>100?4:2,[2,6],[1,4],[2,8]);const m=rnd(2,6)*1440|0;a.legs.push([m,-L*rnd(.25,.7)/m,"d"]);a.p*=rnd(1.15,1.6);
+ post(why[0].replaceAll("{c}",a.n),why[1].replaceAll("{c}",a.n),1);return true}
+const WHO=["Миллиардер Элон Таск","Президент Рональд Дамп","Фонд Aurora Peak Capital","Топ-блогер Криптодед","Фонд Sokol Ventures"];
+const hype=()=>{const w=pick(WHO);return[w+" упомянул {c}",pick(["Пост за час собрал миллионы просмотров, в {c} хлынули покупатели.","Одна картинка в соцсети, и все побежали покупать {c}. Надолго ли, никто не знает."])]};
+function btcCycle(a){const n=a.cyc=(a.cyc??-1)+1;
+ if(!n){a.legs=[[rnd(14,22)*1440|0,0,"s"]];return}
+ const k=(n-1)>>1,bull=n%2==1,goal=bull?115000*1.9**k*rnd(.93,1.12):21000*2.4**k*rnd(.92,1.1);
+ a.legs=[[rnd(3,8)*1440|0,0,"s"],...waves(Math.log(goal/a.p),bull?4:3,bull?[10,25]:[12,30],bull?[4,10]:[5,12],bull?[6,20]:[10,28])];
+ if(bull)printing();else post("Биткоин: крупные фонды фиксируют прибыль","Рынок перегрет, инфляция давит. Аналитики предупреждают о долгой медвежьей фазе.",-1)}
+/* макроэкономика */
+const newEC=()=>({infl:3.2,money:0,q:0,hold:2,last:0});
+let EC=newEC();
+function printing(){shock(pick(["Кризис в США: крупные банки на грани краха","Экономика США резко тормозит, растут увольнения","Долговой кризис в США: рынок облигаций трещит"]),-1,"all",1.2,false,"Инвесторы бегут из рисковых активов и ждут реакции ФРС.");
+ rate=.25;EC.money=rnd(10,12);EC.q=3;EC.last=-1;
+ shock("ФРС включает печатный станок",1,"all",2.5,false,"Ставку срочно опустили до 0,25%, рынки заливают ликвидностью. Деньги дешёвые, но это разгоняет инфляцию.")}
+function cpi(){const was=EC.infl;EC.infl=Math.max(1,Math.min(12,was+(2+EC.money-was)*.3-(rate-2.5)*.12+G()*.25));EC.money*=.9;
+ const up=EC.infl>was;shock("Инфляция в США: "+EC.infl.toFixed(1)+"% ("+(up?"растёт":"снижается")+")",up?-1:1,"all",EC.infl>6?.9:.4,false,up?"Цены ускоряются, рынок закладывает более жёсткую ФРС.":"Цены замедляются, появляется надежда на мягкую ФРС.")}
+function fed(){let d=0;const i=EC.infl;
+ if(EC.q>0)EC.q--;
+ else if(i>3.5&&rate<Math.min(9,i*.75))d=i>8?1:i>5.5?.5:.25;
+ else if(i<3&&rate>2&&(EC.last<0||EC.hold>=2))d=i<2?-.5:-.25;
+ if(d){rate=Math.max(.25,rate+d);EC.last=Math.sign(d);EC.hold=0}else EC.hold++;
+ const r=rate.toFixed(2)+"%";
+ shock(d>0?"ФРС повысила ставку на "+d+"%, до "+r:d<0?"ФРС снизила ставку до "+r:"ФРС оставила ставку "+r,d>0?-1:d<0?1:i>3.5?-1:1,"all",d?Math.abs(d)*3+.3:.2,false,d>0?"Доллар дорожает, ликвидность уходит из рискованных активов.":d<0?"Деньги дешевеют, это поддержка рынку.":"Регулятор взял паузу и следит за инфляцией.")}
+/* люди и фонды: [имя, это президент] */
+const VIP=[["Президент США Рональд Дамп",1],["Председатель Китая Ли Вэньхао",1],["Президент ОАЭ Шейх Рашид аль-Нур",1],["Миллиардер Элон Таск"],["Миллиардер Уоррен Баффин"],["Основатель Amazonia Джефф Безосов"],["Глава фонда BlackStone Peak Ларри Финч"],["Фонд Aurora Peak Capital"],["Инвестор Майкл Бьюрри"],["CEO MicroStack Майк Сейлорд"],["Фонд Sokol Ventures"]];
+/* [бычий рынок вверх, бычий вниз, медвежий вверх, медвежий вниз] */
+const SAY_P=[["Наша экономика сильна как никогда, рынки будут расти","Мы сделаем страну мировой столицей крипты","Биткоин пойдёт в государственный резерв"],["Рынки перегреты, правительство будет наводить порядок","Вводим новые пошлины для всех","Крипта угрожает нашей валюте, готовим ограничения"],["Худшее позади, мы не дадим рынку упасть","Готовим огромный пакет поддержки","Крепкие активы нужны стране, биткоин в их числе"],["Впереди тяжёлые времена, придётся затянуть пояса","Спекуляции пора прекратить","Повышаем налог на доходы с инвестиций"]];
+const SAY=[["Это только начало, биткоин будет стоить гораздо дороже","Мы докупаем на миллиард долларов","Кто продаёт сейчас, потом пожалеет","Институционалы только заходят в рынок"],["Все вокруг стали гениями инвестиций, я выхожу в кеш","Мы зафиксировали часть позиций","Это пузырь, и он громко лопнет","Плечи на рынке опасно велики"],["Дно где-то здесь, мы начинаем покупать","Страх на максимуме, лучшее время для покупок","Крупные кошельки снова накапливают","Фундамент не изменился, мы держим"],["Это ещё не дно, дальше будет больнее","Мы продаём всё рискованное","Ждите банкротств среди слабых игроков","Наличные сейчас лучший актив"]];
+function speech(){const[w,p]=pick(VIP),bull=A[0].cyc%2==1,up=R()<(bull?.72:.3),q=pick((p?SAY_P:SAY)[(bull?0:2)+(up?0:1)]);
+ shock(w+": «"+q+"»",up?1:-1,p&&R()<.5?"all":0,p?1.3:.7,false,p?"Заявление главы государства двигает крепкие активы и весь рынок.":"Крипторынок реагирует на заявление.")}
+/* smart money: ордер-блоки, имбалансы, фитили */
+const ZT=[[240,"4ч",1],[1440,"1д",2],[10080,"1н",3.5]];
+function zscan(a,x,y,z,label,w){const Z=a.Z||(a.Z=[]),add1=(lo,hi,d,t)=>{if(hi>lo&&!Z.some(q=>q.d==d&&lo<q.hi&&hi>q.lo&&q.w>=w))Z.push({lo,hi,d,w,n:t+" "+label});if(Z.length>14)Z.shift()};
+ const body=c=>Math.abs(c.c-c.o),move=a.sd*Math.sqrt(label=="4ч"?1/6:label=="1д"?1:7)*.7,d=y.c>y.o?1:-1;
+ if(body(y)/y.o>move){if(d>0?z.l>x.h:z.h<x.l)add1(d>0?x.h:z.h,d>0?z.l:x.l,d,"Имбаланс");if((x.c-x.o)*d<0)add1(x.l,x.h,d,"Ордер-блок")}
+ const lw=Math.min(z.o,z.c)-z.l,uw=z.h-Math.max(z.o,z.c),min=Math.max(body(z)*2,z.c*move*.6);
+ if(lw>min)add1(z.l,z.l+lw*.5,1,"Фитиль");if(uw>min)add1(z.h-uw*.5,z.h,-1,"Фитиль")}
+function zones(a,c){if(a.mc||a.dead)return;
+ if(a.zt>0){const f=Math.exp(a.zv);a.p*=f;c[3]*=f;c[1]=Math.max(c[1],c[3]);c[2]=Math.min(c[2],c[3]);a.zt--}
+ const p=c[3],prev=c[0];
+ a.Z=(a.Z||[]).filter(q=>{const hit=q.d>0?prev>q.hi&&p<=q.hi:prev<q.lo&&p>=q.lo;if(!hit)return q.d>0?p>q.lo:p<q.hi;
+  if(R()<.82){a.zt=q.w*180|0;a.zv=q.d*a.sd*q.w*(a.st?.5:.8)/a.zt}return false});
+ a.zc||(a.zc={});for(const[t,l,w]of ZT){const h=a.zc[t]||(a.zc[t]=[]),len=h.length;add(h,T,t,c);if(h.length>len&&len>=3)zscan(a,h[len-3],h[len-2],h[len-1],l,w);if(h.length>4)h.shift()}}
+function legStep(a){const g=a.legs[0],s=a.sd,v=Math.sqrt(1/1440),o=a.p,r=g[1]+s*v*G()*(a.mc?.6:.9)+(a.boost&&a.bl>0?a.boost/1440:0)+(a.mc?br*.4:0);
+ if(a.bl>0)a.bl--;a.tg=(a.tg??Math.log(o))+g[1];a.p=o*Math.exp(r+(a.tg-Math.log(o)-g[1])/7200);a.ema=a.an=a.p;
+ if(!--g[0]){a.legs.shift();const n=a.legs[0];if(!n)a.legs=null;else if(a.mc&&R()<.6){if(n[2]=="u")post(pick(WHO)+" снова пишет про "+a.n,"После паузы начинается новая волна интереса.",1);else if(n[2]=="p")post(a.n+": ранние держатели фиксируют прибыль","После резкого роста идёт откат. Это может быть и передышка, и конец.",-1);else if(n[2]=="d")post(a.n+": хайп стихает","Объёмы падают, крупные кошельки выходят.",-1)}}
+ const w=s*v*.5;return[o,Math.max(o,a.p)*(1+Math.abs(G())*w),Math.min(o,a.p)*(1-Math.abs(G())*w),a.p,(1+Math.abs(r)/(s*v)*2+R())*a.sup*a.p*2e-5]}
+/* график по реально прожитой цене */
+function traceHist(a){const now=T,p=a.p,tr=a.tr,t0=a.t0;T=t0;a.tr=null;a.p=tr[0];hist(a);T=now;a.p=p;a.tr=tr;
+ let o=tr[0];for(let i=0;i<tr.length;i++){const s=t0+i*240,e=Math.min(now,s+240),x=tr[i],y=i+1<tr.length?tr[i+1]:p;
+  for(let t=s;t<e;){const dt=now-t<4560?1:60,n=Math.min(e,t+dt),f=(n-s)/(e-s||1),c=n==now?p:x*Math.pow(y/x,f)*Math.exp(a.sd*.12*Math.sin(n/97+i)*Math.sin(Math.PI*f));t=n;
+   if(a.st&&weekend(n))continue;const k=[o,Math.max(o,c)*(1+a.sd*.03),Math.min(o,c)*(1-a.sd*.03),c,a.sup*c*a.sd*(n-s||1)/1e5];if(dt==1)add(a.M,n,1,k);add(a.H,n,60,k);add(a.D,n,1440,k);o=c}}}
+function trace(){for(const a of A){if(!a.tr){a.tr=[a.p];a.t0=T}else while(T>=a.t0+a.tr.length*240)a.tr.push(+a.p.toPrecision(5));if(a.tr.length>1800){a.tr.splice(0,360);a.t0+=360*240}}}
+function step(a,dt,mkt,fg){
+ const d=dt/1440,s=a.sd;
+ if((a.left-=dt)<=0){const o=a.reg;a.reg=o==1?pick([3,3,0,1]):o==2?pick([0,0,1,2]):o==3?pick([1,1,0,2]):pick([0,1,1,2]);a.trend=o;a.left=(a.reg==3?.3+R()*2:1+R()*7)*1440;a.an=a.p}
+ a.vm=Math.max(.5,Math.min(3,a.vm+(1-a.vm)*d*2+G()*.3*Math.sqrt(d)));
+ let mu=[0,.6,-.6,a.trend==2?.9:-.9][a.reg]*s;
+ let r=mu*d+Math.log((a.reg==0?a.an:a.ema)/a.p)*(a.reg==0?1.5:.25)*d;
+ r+=(fg<25?(25-fg)/25:fg>75?(75-fg)/25:0)*s*.7*d;
+ if(!a.mc)r-=(rate-3)*s*.025*d;
+ if(a.bl>0){r+=a.boost*d;a.bl-=dt}
+ if(a.pd>0){a.pd-=dt;r+=(a.pd>a.pl*.6?a.pa:-a.pa*.9)*dt/a.pl}
+ r+=s*a.vm*Math.sqrt(d)*(G()*.75+mkt*.65*a.b);
+ if(dt==1&&!a.st&&a.n!="BTC")r+=br*(a.mc?.5:.9);
+ const o=a.p;a.p=o*Math.exp(r);a.ema*=Math.exp(Math.log(a.p/a.ema)*Math.min(1,d/4));
+ if(a.p>lim(a)){a.p=lim(a)*(.9+R()*.1);a.ema=a.an=a.p;a.ml=0}
+ const w=s*a.vm*Math.sqrt(d)*.5,v=(1+Math.abs(r)/(s*Math.sqrt(d))*2+R())*a.vm*a.sup*a.p*d*.02;
+ return[o,Math.max(o,a.p)*(1+Math.abs(G())*w),Math.min(o,a.p)*(1-Math.abs(G())*w),a.p,v]}
+function add(arr,t,size,c){const k=Math.floor(t/size),x=arr[arr.length-1];
+ if(x&&x.k==k){x.h=Math.max(x.h,c[1]);x.l=Math.min(x.l,c[2]);x.c=c[3];x.v+=c[4]}else arr.push({k,o:c[0],h:c[1],l:c[2],c:c[3],v:c[4]});
+ if(arr.length>12000)arr.splice(0,2000)}
+function gen(a,n,size,end,price){const t={...a,p:price,ema:price,an:price,left:0,pd:0,bl:0,vm:1},out=[];
+ for(let i=0;i<n;i++){const tm=end-(n-i)*size;if(a.st&&weekend(tm))continue;add(out,tm,size,step(t,size,G(),50))}
+ const f=price/out[out.length-1].c;out.forEach(x=>{x.o*=f;x.h*=f;x.l*=f;x.c*=f});return out}
+function hist(a){if(a.M)return;if(a.tr&&a.tr.length>1)return traceHist(a);a.M=gen(a,4320,1,T,a.p);const st=Math.floor((T-4320)/60)*60;a.H=gen(a,9600,60,st,a.M[0].o);a.M.forEach(x=>add(a.H,x.k,60,[x.o,x.h,x.l,x.c,x.v]));a.D=gen(a,1100,1440,Math.floor(a.H[0].k/24)*1440,a.H[0].o);a.H.forEach(x=>add(a.D,x.k*60,1440,[x.o,x.h,x.l,x.c,x.v]))}
+let E=[null,null],hs=null,hw=0;
+let fh=[[],[]];
+const idx=k=>{if(!k)return Math.log(A[0].p);const l=A.filter(a=>a.st==1);return l.reduce((s,a)=>s+Math.log(a.p),0)/l.length};
+function fearGreed(k){const x=idx(k),h=fh[k],l=k?A.filter(a=>a.st==1):[A[0]],
+ day=l.reduce((s,a)=>s+Math.log(a.p/a.d0),0)/l.length,d1=x-(h[h.length-24]??h[0]??x),d7=x-(h[0]??x),m=k?2:1;
+ let v=50+45*Math.tanh(m*(day*10+d1*8+d7*3));
+ if(day<-.004)v=Math.min(v,45-Math.min(15,-day*m*200));if(day>.004)v=Math.max(v,55+Math.min(15,day*m*200));
+ return Math.round(Math.max(2,Math.min(98,v)))}
+const MEMES="DOGE PEPE SHIB WIF BONK FLOKI BOME TURBO MOG PONKE".split(" ");
+/* потолок цены: микро-мемы до 30 млрд капитализации */
+const lim=a=>(a.mc?1e10*(.5+.5*(a.q??1)):MEMES.includes(a.n)?Math.max(3e10,3*a.c0):8*a.c0)/a.sup;
+
+const FD=["Aurora Peak Capital","Northwind Digital","Meridian Vault","Sokol Ventures","Helios Quant","Бастион Инвест"];
+const EV=[["Крупный банк открывает клиентам покупку крипты",0.7,0,"{f} пересматривает позиции, рынок реагирует."],["Налог на крипту повышают",-0.8,0,"{f} пересматривает позиции, рынок реагирует."],["Страна признала биткоин платёжным средством",0.9,0,"{f} пересматривает позиции, рынок реагирует."],["Майнинг запрещают в крупном регионе",-0.7,0,"{f} пересматривает позиции, рынок реагирует."],["Выпуск стейблкоинов резко вырос",0.5,0,"{f} пересматривает позиции, рынок реагирует."],["Крупная биржа приостановила вывод средств",-1.1,0,"{f} пересматривает позиции, рынок реагирует."],["Миллиардер публично хвалит мемкоины",0.6,0,"{f} пересматривает позиции, рынок реагирует."],["Власти объявили пакет стимулов",0.9,'all',"{f} пересматривает позиции, рынок реагирует."],["Доходности гособлигаций резко растут",-0.6,'all',"{f} пересматривает позиции, рынок реагирует."],["Торговое соглашение между крупными экономиками",0.7,'all',"{f} пересматривает позиции, рынок реагирует."],["Угроза остановки работы правительства",-0.5,'all',"{f} пересматривает позиции, рынок реагирует."],["Безработица резко выросла",-0.6,'all',"{f} пересматривает позиции, рынок реагирует."],["{x}: обратный выкуп акций",0.8,'one',"{f} пересматривает позиции, рынок реагирует."],["{x}: массовые увольнения",-0.6,'one',"{f} пересматривает позиции, рынок реагирует."],["{x}: антимонопольное расследование",-1,'one',"{f} пересматривает позиции, рынок реагирует."],["{x}: презентация нового продукта",0.9,'one',"{f} пересматривает позиции, рынок реагирует."],["{x}: гендиректор уходит",-0.9,'one',"{f} пересматривает позиции, рынок реагирует."],["Инфляция в США ниже прогноза",.8,"all","Рост цен замедлился сильнее ожиданий. Участники рынка закладывают скорое смягчение ставки, {f} повысил прогноз по рынку на квартал."],["Инфляция в США выше прогноза",-.8,"all","Цены снова ускорились. Надежды на быстрое снижение ставки тают, в {f} говорят о риске глубокой коррекции."],["Сильный отчёт по рынку труда",.4,1,"Компании нанимают активнее прогнозов. Для прибыли это хорошо, но часть инвесторов боится, что ставка останется высокой."],["Слабый ВВП и страхи рецессии",-.7,"all","Экономика растёт заметно хуже ожиданий. {f} выводит деньги в кеш и советует клиентам снизить риск."],["Одобрены новые крипто-ETF",1,0,"Регулятор разрешил биржевые фонды на корзину монет. {f} заявил о заявках клиентов на сотни миллионов долларов. Иногда после такой новости рынок фиксирует прибыль."],["Иск против крупной криптобиржи",-1,0,"Регулятор обвиняет площадку CoinHarbor в смешивании клиентских средств. Пользователи выводят деньги, {f} временно остановил покупки."],["{f} докупает крипту",.6,0,"Фонд раскрыл в отчёте крупные покупки за месяц и называет текущие цены привлекательными. Скептики считают, что он мог уже начать продавать."],["Новые пошлины бьют по компаниям",-.6,1,"Власти объявили тарифы на импорт комплектующих. Бизнес предупреждает о росте издержек и снижении прогнозов прибыли."],["{x}: отчёт лучше ожиданий",1.3,"one","Выручка и прибыль превысили прогнозы, руководство повысило ориентир на год. {f} увеличил целевую цену."],["{x}: отчёт хуже ожиданий",-1.3,"one","Продажи не дотянули до прогнозов, маржа сжимается. {f} понизил рекомендацию."],["{x}: крупное партнёрство",1,"one","Объявлен многолетний контракт с технологическим консорциумом. {f} участвует в сделке как инвестор, сумму стороны не раскрывают."],["{x}: взлом и утечка",-1.2,"one","Злоумышленники получили доступ к внутренним системам. Масштаб ущерба оценивают, часть партнёров приостановила работу."]];
+const gen0=gen;gen=function(a,...r){const o=gen0(a,...r);{const m=lim(a);o.forEach(c=>["o","h","l","c"].forEach(k=>c[k]=Math.min(c[k],m)))}return o};
+function post(text,body,dir){news.unshift({T,text,body,dir});news.length=Math.min(news.length,30);drawNews()}
+function fate(){A.forEach(a=>{a.q??=R();a.rk??=R()})}
+function fates(){
+ const C0=A.filter(a=>!a.st&&!a.mc&&!a.fud&&a.max<=25&&!a.dead&&!(a.ml>0)&&!a.rugAt),w=k=>{const l=C0.flatMap(a=>Array(1+(a[k]**3*8|0)).fill(a));return pick(l)};
+ A.forEach(a=>{if(a.rugAt&&T>=a.rugAt&&!weekend(T)){a.rugAt=0;a.ml=a.bl=a.pd=0;a.legs=null;a.vm=1;
+  if(R()<.65){a.dead=1;a.p*=.03+R()*.1;post(a.n+": СКАМ, команда вывела ликвидность","Пул пуст, соцсети удалены. Актив будет только падать.",-1)}
+  else{a.fud=T+240+(R()*1200|0);a.p*=.55;post(a.n+": подозрение в выводе ликвидности","С пула ушли крупные средства, команда молчит. Пока нет ответа, идут распродажи.",-1)}}});
+ const M=A.filter(a=>a.mc),run=M.filter(a=>a.legs).length;
+ M.forEach(a=>{if(a.legs||a.dead||a.fud||a.rugAt)return;if(run<3&&R()<.006+.02*a.q**3)moon(a,hype());else if(R()<(.001+.03*a.rk**3)*.3)a.rugAt=T+1440*(1+R()*3|0)});
+ if(!run&&R()<.3){const l=M.filter(a=>!a.dead&&!a.fud&&!a.rugAt);if(l.length)moon(pick(l),hype())}
+ if(R()<.2){const a=pick(A.filter(a=>!a.mc&&!a.dead&&!a.fud)),up=R()<.65,w=pick(WHO),k=a.n=="BTC"?.3:a.st?.5:1,j=rnd(.03,.14)*k;
+  a.p*=Math.exp(up?j:-j);a.boost=(up?1:-1)*j*.5;a.bl=2880;post(w+(up?" похвалил ":" раскритиковал ")+a.n,up?"Пост разошёлся по соцсетям, спрос резко вырос.":"После поста держатели начали продавать.",up?1:-1)}
+ if(!C0.length)return;
+ if(R()<.08){const a=w("q"),c=a.p*a.sup,m=(10+R()*20)*1440;if(c<1e9){a.ml=m|0;a.mg=Math.log((2e9+R()*1e9)/c)/m;post(a.n+": киты набирают позицию","Аналитики сервиса ChainLens заметили серию крупных покупок. Связывают их с "+pick(FD)+", но фонд это не комментирует.",1)}}
+ if(R()<.05){const a=w("rk");a.rugAt=T+1440*(1+R()*4|0);post(a.n+": вопросы к команде","Кошелёк, близкий к разработчикам, перевёл крупный пакет токенов на биржу. Команда называет это техническим переводом.",-1)}
+ if(R()<.06){const a=pick(C0),up=R()<.5;post(a.n+(up?": слухи о крупном листинге":": паника в чате проекта"),"Информация не подтверждена. Такие слухи часто ничем не заканчиваются.",up?1:-1)}}
+function shock(text,dir,sc,power,swan,body){
+ let one=sc=="one"?pick(A.filter(a=>a.st)):null;const f=pick(FD);text=text.replace("{x}",one?one.n:"").replace("{f}",f);body=(body||"Событие не ожидал почти никто. Ликвидность исчезает, биржи фиксируют волну ликвидаций, а "+f+" экстренно пересматривает позиции.").replace("{f}",f);
+ A.forEach(a=>{if(a.mc&&dir>0&&a.p>lim(a)*.5)return;if(one?a!=one:sc!="all"&&sc!=a.st)return;
+  const k=dir*a.sd*power*(one?2:1)*(.6+R()*.8);
+  a.p*=Math.exp(k*.8);a.boost=R()<.15&&!swan?-k*.6:k*.6;a.bl=1440*(1+R()*2);a.vm=Math.min(3,a.vm+(swan?1.5:.6))});
+ [0,1].forEach(k=>{if(sc=="all"||sc==k)ms[k]+=dir*(swan?45:12)});
+ post((swan?"🦢 Чёрный лебедь: ":"")+text,body,dir)}
+let plan=[];
+function events(){
+ const day=Math.floor(T/1440),m=((T%1440)+1440)%1440;
+ if(m==0&&day%7==0){const d=[0,1,2,3,4].sort(()=>R()-.5).slice(0,2+(R()<.5));plan=d.map(x=>(day+x)*1440+480+(R()*720|0))}
+ if(plan.includes(T)){const e=pick(EV);if(!/^Инфляция/.test(e[0]))shock(e[0],e[1],e[2],.9,false,e[3])}
+ if(m==600&&!weekend(T))fates();
+ if(day%21==10&&m==750)cpi();
+ if(day%21==3&&m==840)fed();
+ if(day%4==1&&m==660+day%7*40)speech();
+ if(!weekend(T)&&R()<1/(1440*100)){const up=R()<.2;shock(up?pick(["крупнейшая экономика вводит криптовалюту в резервы","прорыв в энергетике обвалил цены на топливо"]):pick(["крах крупнейшего стейблкоина","внезапный военный конфликт","банкротство системного банка"]),up?1:-1,"all",up?2.5:4,true)}
+ if(R()<1/900){const a=pick(A.filter(a=>a.max<=25&&!a.pd&&!a.mc&&!a.dead&&!a.fud));if(a){const big=a.max<=10;a.pl=a.pd=60+R()*600|0;a.pa=(R()<.75?1:-1)*(big?.3+R()*.8:.08+R()*.2)}}
+}
+function tick(){T++;events();
+ const z=[G(),G()];
+ [0,1].forEach(k=>{if(k&&weekend(T))return;mood[k]+=z[k]*.0045-mood[k]/4000;ms[k]*=.9996});
+ [0,1].forEach(k=>{const x=idx(k),e=E[k]||(E[k]=[x,x]);e[0]+=(x-e[0])/1440;e[1]+=(x-e[1])/10080});
+ if(T%60==0)[0,1].forEach(k=>{fh[k].push(idx(k));if(fh[k].length>168)fh[k].shift()});
+ const f=[fearGreed(0),fearGreed(1)];br=0;
+ for(const a of A){if(a.st&&weekend(T))continue;if(a.ml>0){a.p*=Math.exp(a.mg);a.ema=a.an=a.p;if(!--a.ml){a.boost=-a.sd*2;a.bl=4320}}let c;
+  if(a.p>lim(a)){a.p=lim(a)*.95;a.ema=a.an=a.p;a.ml=0}
+  {
+  if(a.fud&&T>=a.fud&&!weekend(T)){a.fud=0;a.p*=1.3;a.ema=a.an=a.p;a.boost=.3+R()*.7;a.bl=4320;post(a.n+": опровержение, ликвидность на месте","Аудиторы подтвердили: средства переносили в новый пул. Покупатели возвращаются.",1)}
+  if(a.dead||a.fud){const o=a.p;a.p*=Math.exp(-R()*(a.dead?.0004:.0001));a.ema=a.an=a.p;c=[o,o,a.p,a.p,o*a.sup*2e-6*R()]}
+  else{if(a.n=="BTC"&&!a.legs)btcCycle(a);if(a.legs&&!(a.ml>0))c=legStep(a);else{if(a.mc)a.p*=.99998;c=step(a,1,z[a.st],f[a.st])}if(a.n=="BTC")br=Math.log(c[3]/c[0])}a.c=c;}if(a.M){add(a.M,T,1,c);add(a.H,T,60,c);add(a.D,T,1440,c)}}
+ for(const a of A){if(a.c&&!(a.st&&weekend(T))){const o=a.p;zones(a,a.c);if(a.M&&a.p!=o)[a.M,a.H,a.D].forEach(v=>{const x=v[v.length-1];x.c=a.p;x.h=Math.max(x.h,a.p);x.l=Math.min(x.l,a.p)})}}
+ if(T%1440==0)A.forEach(a=>a.d0=a.p);
+ if(T%240==0)trace();
+ const btc=A[0];if(btc.p>(btc.ath??69000)*1.05){btc.ath=btc.p;post("Биткоин обновил исторический максимум: "+fmt(btc.p),"Рынок в эйфории, новички открывают счета.",1)}
+ for(const q of [...pos]){const a=by(q.n),x=pnl(q);
+  if(!q.x&&x<=-q.m*.95){close(q,"Ликвидация")}
+  else if(q.sl&&(a.p-q.sl)*q.d<=0)close(q,"Стоп-лосс");else if(q.tp&&(a.p-q.tp)*q.d>=0)close(q,"Тейк-профит");
+  else if(T%480==0){const fd=q.m*q.lv*.0001;q.m-=fd;ST.fee+=fd}}
+ runOrders();
+ if(xpos().length&&xeq()<=xthr()){xpos().forEach(q=>close(q,"Ликвидация"));if(cash>0){log("Кросс-ликвидация: списан свободный баланс",-cash);ST.stop+=cash;cash=0}say("Кросс-ликвидация: все кросс-позиции закрыты, свободный баланс списан")}
+}
+const sf=a=>a.mc||a.max<=20?.003:a.max>=75?.001:.002,ff=(a,lv)=>sf(a)*.5+.0003+lv*5e-6,pc2=v=>(v*100).toFixed(2).replace(".",",")+"%";
+const pnl=q=>q.size*(by(q.n).p-q.e)*q.d;
+const say=s=>$("msg").textContent=s;
+function close(q,why){const a=by(q.n),fee=q.size*a.p*ff(a,q.lv),back=why=="Ликвидация"?0:q.x?q.m+pnl(q)-fee:Math.max(0,q.m+pnl(q)-fee);cash=Math.max(0,cash+back);const res=back-(q.paid??q.m+q.size*q.e*ff(a,q.lv));if(why!="Ликвидация")ST.fee+=fee;if((why=="Ликвидация"||why=="Стоп-лосс")&&res<0)ST.stop-=res;log(`Фьючерс: ${why.toLowerCase()}, ${q.d>0?"лонг":"шорт"} ${q.n} ×${q.lv}, ${fmt(q.e)} → ${fmt(a.p)}`,res);pos.splice(pos.indexOf(q),1);say(`${why}: ${q.n}, вернулось ${fmt(back)} USDT`);drawPos()}
+let cur=A[0],mode="S",tf="15m",kind=0,tool="",draws={},zoom=80,off=0,mouse=null,first=null;
+const on={"MA20":1,"EMA50":0,"Боллинджер":0,"VWAP":0,"Объём":1,"RSI":0,"MACD":0,"Зоны":1};
+const TF={"1м":1,"5м":5,"15м":15,"1ч":60,"4ч":240,"1д":1440,"1н":10080,"1мес":43200};tf="15м";
+const fmt=v=>v>=1000?v.toLocaleString("ru",{maximumFractionDigits:2}):v>=1?v.toFixed(2):v.toPrecision(4);
+const cap=v=>v>=1e12?(v/1e12).toFixed(2)+" трлн":v>=1e9?(v/1e9).toFixed(1)+" млрд":v>=1e7?(v/1e6).toFixed(0)+" млн":v>=1e6?(v/1e6).toFixed(2)+" млн":(v/1e3).toFixed(0)+" тыс";
+const stamp=t=>{const d=new Date(Date.UTC(2026,5,1)+t*6e4),z=v=>String(v).padStart(2,"0");return `${["Вс","Пн","Вт","Ср","Чт","Пт","Сб"][d.getUTCDay()]}, ${z(d.getUTCDate())}.${z(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
+let orders=[],cross=false,osig="";
+const xpos=()=>pos.filter(q=>q.x),xeq=()=>cash+xpos().reduce((s,q)=>s+q.m+pnl(q),0),xthr=()=>.05*xpos().reduce((s,q)=>s+q.m,0);
+const free=()=>Math.max(0,cash+Math.min(0,xpos().reduce((s,q)=>s+pnl(q),0)));
+const reserved=()=>orders.reduce((s,o)=>s+(o.d>0?o.v:0),0);
+function liqText(q){if(!q.x)return fmt(q.e-q.d*.95*q.m/q.size);const net=xpos().filter(x=>x.n==q.n).reduce((s,x)=>s+x.size*x.d,0),p=by(q.n).p-(xeq()-xthr())/net;return net&&p>0?fmt(p):"нет"}
+function spotBuy(a,v,px,tag){const h=hold[a.n]||(hold[a.n]={q:0,cost:0});h.q+=v*(1-sf(a))/px;h.cost+=v;ST.fee+=v*sf(a);log(`Спот${tag}: покупка ${a.n} на ${fmt(v)} по ${fmt(px)}`)}
+function spotSell(a,q,px,tag){const h=hold[a.n];q=Math.min(h.q,q);if(q>h.q*.995)q=h.q;log(`Спот${tag}: продажа ${a.n} по ${fmt(px)}`,q*px*(1-sf(a))-h.cost*q/h.q);ST.fee+=q*px*sf(a);h.cost*=1-q/h.q;h.q-=q;cash+=q*px*(1-sf(a));if(h.q*px<.01)delete hold[a.n];return q}
+function runOrders(){for(const o of [...orders]){const a=by(o.n);if(!a.c||a.st&&weekend(T)||!(o.d>0?a.c[2]<=o.px:a.c[1]>=o.px))continue;orders.splice(orders.indexOf(o),1);
+ if(o.d>0)spotBuy(a,o.v,o.px," лимит");else if(hold[o.n])spotSell(a,o.q,o.px," лимит");else continue;say(`Лимитный ордер исполнен: ${o.n} по ${fmt(o.px)}`)}}
+function drawOrders(){const k=orders.map(o=>o.id).join();if(k==osig)return;osig=k;$("ords").innerHTML=(orders.length?"<p><b>Лимитные ордера</b></p>":"")+orders.map(o=>`<div class="it"><span><b>${o.n}</b> ${o.d>0?"покупка":"продажа"} по <b>${fmt(o.px)}</b><br><small class="m">на ${fmt(o.v)} USDT</small></span><button data-o="${o.id}">Отменить</button></div>`).join("")}
+function order(d){
+ const a=cur,v=+$("amt").value;if(!(v>0))return say("Введите сумму больше нуля");
+ if(a.st&&weekend(T))return say("Биржа акций закрыта на выходных");
+ if(mode=="S"){const px=num("lp");
+  if(d>0&&v>free()+1e-9)return say("Не хватает свободных USDT");
+  if(d<0&&!hold[a.n])return say("Этого актива нет на споте");
+  if(px){if((a.p-px)*d<=0)return say(d>0?"Лимит на покупку ставится ниже текущей цены":"Лимит на продажу ставится выше текущей цены");
+   if(d>0)cash-=v;orders.push({id:Date.now()+R(),n:a.n,d,px,v,q:v/px});$("lp").value="";say(`Лимитный ордер выставлен: ${a.n} по ${fmt(px)}`)}
+  else if(d>0){cash-=v;spotBuy(a,v,a.p,"");say(`Куплено ${a.n} на ${fmt(v)} USDT`)}
+  else{const q=spotSell(a,v/a.p,a.p,"");say(`Продано ${qf(q)} ${a.n} на ${fmt(q*a.p)} USDT`)}
+ }else{const lv=+$("lev").value,n=v*lv,fee=n*ff(a,lv);if(v+fee>free()+1e-9)return say("Не хватает свободных USDT на маржу и комиссию");
+  const sl=num("sl"),tp=num("tp");
+  if(sl&&(a.p-sl)*d<=0||tp&&(tp-a.p)*d<=0)return say("Стоп или тейк стоит не с той стороны цены");
+  cash-=v+fee;ST.fee+=fee;const size=n/a.p,type=cross?"кросс":"изолированная",o=pos.find(q=>q.n==a.n&&q.d==d&&!!q.x==cross);
+  log(`Фьючерс: ${o?"добор":"открыт"} ${d>0?"лонг":"шорт"} ${a.n} ×${lv}, ${type}, маржа ${fmt(v)}, по ${fmt(a.p)}`);
+  if(o){o.e=(o.e*o.size+n)/(o.size+size);o.size+=size;o.m+=v;o.paid=(o.paid??0)+v+fee;o.lv=+(o.size*o.e/o.m).toFixed(2);o.sl=sl||o.sl;o.tp=tp||o.tp;say(`Позиция увеличена, средняя цена входа ${fmt(o.e)}`)}
+  else{pos.push({paid:v+fee,n:a.n,d,m:v,lv,e:a.p,size,sl,tp,x:cross});say(`Открыт ${d>0?"лонг":"шорт"} ${a.n} ×${lv}, ${type} маржа`)}
+  sig=""}
+ drawPos();save()}
+function ema(v,n){let e=v[0];return v.map(x=>e+=(x-e)*2/(n+1))}
+function candles(){hist(cur);const s=TF[tf],u=s<60?1:s<1440?60:1440,src=u==1?cur.M:u==60?cur.H:cur.D;if(s==u)return src;const o=[];src.forEach(x=>add(o,x.k*u,s,[x.o,x.h,x.l,x.c,x.v]));return o}
+const cv=$("c"),x2=cv.getContext("2d");
+function draw(){
+ const W=cv.clientWidth,Hh=cv.clientHeight,dp=devicePixelRatio||1;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(Hh*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(Hh*dp)}x2.setTransform(dp,0,0,dp,0,0);x2.clearRect(0,0,W,Hh);
+ const css=getComputedStyle(document.body),col=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
+ const g=col("--g"),r=col("--r"),m=col("--m"),l=col("--l"),am=col("--a");
+ const all=candles(),N=all.length;off=Math.max(0,Math.min(off,N-Math.min(N,20)));
+ const z=Math.max(10,Math.min(zoom,N)),e=Math.round(N-off),b=Math.max(0,e-z),V=all.slice(b,e),w=(W-70)/z,shift=z-(e-b);
+ const subs=["RSI","MACD"].filter(k=>on[k]),mh=Hh-subs.length*80-16,cl=all.map(x=>x.c);
+ let hi=Math.max(...V.map(x=>x.h)),lo=Math.min(...V.map(x=>x.l));
+ const lg=hi/lo>3,f0=lg?Math.log:v=>v,f1=lg?Math.exp:v=>v,pd=(f0(hi)-f0(lo))*.05||hi*.01,top0=f0(hi)+pd,bot=f0(lo)-pd;
+ const Y=p=>20+(top0-f0(p))/(top0-bot)*(mh-24),X=i=>(i-b+shift+.5)*w,IY=y=>f1(top0-(y-20)/(mh-24)*(top0-bot)),abs=i=>V[i-b];hi=IY(0);lo=IY(mh);
+ x2.font="11px system-ui";x2.lineWidth=1;
+ const seg=(a,c,d,e2,k)=>{x2.strokeStyle=k;x2.beginPath();x2.moveTo(a,c);x2.lineTo(d,e2);x2.stroke()};
+ for(let i=0;i<=5;i++){const y=mh*i/5;seg(0,y,W-70,y,l);x2.fillStyle=m;x2.fillText(fmt(IY(y)),W-66,Math.max(10,y+4))}
+ const vmax=Math.max(...V.map(x=>x.v));
+ V.forEach((q,j)=>{const x=X(b+j),k=q.c>=q.o?g:r;x2.fillStyle=k;
+  if(on["Объём"]){x2.globalAlpha=.25;x2.fillRect(x-w*.35,mh-q.v/vmax*mh*.18,w*.7,q.v/vmax*mh*.18);x2.globalAlpha=1}
+  seg(x,Y(q.h),x,Y(q.l),k);x2.fillRect(x-w*.35,Y(Math.max(q.o,q.c)),w*.7,Math.max(1,Math.abs(Y(q.o)-Y(q.c))))});
+ const line=(a,k,f=Y)=>{x2.strokeStyle=k;x2.beginPath();for(let i=b;i<e;i++)x2[i==b?"moveTo":"lineTo"](X(i),f(a[i]));x2.stroke()};
+ const sma=(i,n)=>{const s=cl.slice(Math.max(0,i-n+1),i+1),av=s.reduce((p,c)=>p+c,0)/s.length;return[av,Math.sqrt(s.reduce((p,c)=>p+(c-av)**2,0)/s.length)]};
+ x2.save();x2.beginPath();x2.rect(0,0,W-70,mh);x2.clip();
+ if(on.MA20)line(cl.map((_,i)=>i>=b&&i<e?sma(i,20)[0]:0),am);
+ if(on.EMA50)line(ema(cl,50),"#8b6cf0");
+ if(on["Боллинджер"])[-2,2].forEach(k=>line(cl.map((_,i)=>{if(i<b||i>=e)return 0;const[a,s]=sma(i,20);return a+k*s}),"#3b82f6"));
+ if(on.VWAP){let pv=0,v=0,day;line(all.map(q=>{const d=Math.floor(q.k*TF[tf]/1440/(TF[tf]<1440?1:30));if(d!=day){day=d;pv=v=0}pv+=(q.h+q.l+q.c)/3*q.v;v+=q.v;return pv/v}),"#e057a0")}
+ x2.restore();
+ subs.forEach((n,s)=>{const top=mh+s*80+8;seg(0,top-4,W,top-4,l);x2.fillStyle=m;x2.fillText(n,4,top+8);
+  if(n=="RSI"){let u=0,d=0;const rs=cl.map((c,i)=>{const ch=i?c-cl[i-1]:0;u+=(Math.max(ch,0)-u)/14;d+=(Math.max(-ch,0)-d)/14;return 100*u/(u+d||1)});const f=v=>top+72-v*.72;[30,70].forEach(v=>{seg(0,f(v),W-70,f(v),l);x2.fillText(v,W-66,f(v)+4)});line(rs,"#8b6cf0",f)}
+  else{const a=ema(cl,12),c=ema(cl,26),mc=a.map((v,i)=>v-c[i]),sg=ema(mc,9),mx=Math.max(...mc.slice(b,e).map(Math.abs))||1,f=v=>top+36-v/mx*32;
+   for(let i=b;i<e;i++){const h=mc[i]-sg[i];x2.fillStyle=h>0?g:r;x2.fillRect(X(i)-w*.3,f(0),w*.6,f(h)-f(0))}line(mc,"#3b82f6",f);line(sg,am,f)}});
+ const tag=(p,k,t)=>{if(p<lo||p>hi)return;x2.setLineDash([4,4]);seg(0,Y(p),W-70,Y(p),k);x2.setLineDash([]);x2.fillStyle=k;x2.fillText(t,4,Y(p)-3)};
+ tag(cur.p,cur.p>=all[N-1].o?g:r,fmt(cur.p));
+ const pc=(e,d)=>{const c=(cur.p/e-1)*100*d;return ` ${fmt(e)} → ${fmt(cur.p)} (${c>0?"+":""}${c.toFixed(1)}%)`},h=hold[cur.n];if(h)tag(h.cost/h.q,am,"Вход спот"+pc(h.cost/h.q,1));
+ pos.filter(q=>q.n==cur.n).forEach(q=>{tag(q.e,am,"Вход ×"+q.lv+pc(q.e,q.d));tag(q.e*(1-q.d*.95/q.lv),r,"Ликвидация")});
+ /* рисунки привязаны к времени и цене */
+ const tx=t=>{const k=t/TF[tf];let i=all.findIndex(q=>q.k>=Math.floor(k));return X(i<0?N-1:i)};
+ if(on["Зоны"]){x2.save();x2.beginPath();x2.rect(0,0,W-70,mh);x2.clip();(cur.Z||[]).forEach(q=>{x2.globalAlpha=.08+q.w*.04;x2.fillStyle=q.d>0?g:r;x2.fillRect(0,Y(q.hi),W-70,Math.max(2,Y(q.lo)-Y(q.hi)));x2.globalAlpha=.8;x2.fillText(q.n,4,Y(q.hi)+11)});x2.restore()}
+ orders.filter(o=>o.n==cur.n).forEach(o=>tag(o.px,am,(o.d>0?"Лимит покупка ":"Лимит продажа ")+fmt(o.px)));
+ (draws[cur.n]||[]).forEach(d=>{if(d.type=="h")tag(d.p,"#3b82f6",fmt(d.p));else seg(tx(d.t),Y(d.p),tx(d.t2),Y(d.p2),"#3b82f6")});
+ if(mouse&&mouse.y<mh){const i=Math.max(b,Math.min(e-1,b+(mouse.x/w|0)-shift)),q=abs(i);seg(mouse.x,0,mouse.x,Hh,m);seg(0,mouse.y,W-70,mouse.y,m);
+  x2.fillStyle=css.color;x2.fillText(`${stamp(q.k*TF[tf])}  O ${fmt(q.o)}  H ${fmt(q.h)}  L ${fmt(q.l)}  C ${fmt(q.c)}`,4,12);x2.fillText(fmt(IY(mouse.y)),W-66,mouse.y-3);
+  if(first&&tool=="Линейка"){const d=(IY(mouse.y)/first.p-1)*100;x2.fillText(d.toFixed(2)+"%",mouse.x+6,mouse.y+14)}
+  if(first)seg(tx(first.t),Y(first.p),mouse.x,mouse.y,am)}
+ cv.geo={IY,time:x=>abs(Math.max(b,Math.min(e-1,b+(x/w|0)-shift))).k*TF[tf],w}}
+function drawList(){const q=$("q").value.toUpperCase();["kc","ks","km"].forEach((id,i)=>$(id).className=kind==i?"on":"");
+ $("list").innerHTML=A.filter(a=>(kind==2?a.mc:!a.mc&&a.st==kind)&&a.n.includes(q)).map(a=>{const c=(a.p/a.d0-1)*100;return `<div class="it" data-n="${a.n}" tabindex="0"><span><b>${a.n}</b> <small class="m">${cap(a.p*a.sup)}, ×${a.max}</small></span><span class="${c<0?"r":"g"}">${fmt(a.p)} ${c.toFixed(1)}%</span></div>`}).join("")}
+function drawNews(){$("news").innerHTML=news.map(n=>`<div class="it"><span><b>${n.text}</b><br>${n.body||""}<br><small class="m">${stamp(n.T)}</small></span><b class="${n.dir<0?"r":"g"}">${n.dir<0?"▼":"▲"}</b></div>`).join("")||'<p class="m">Пока тихо. Новости выходят 2–3 раза в неделю.</p>'}
+let sig="";
+function drawPos(){drawOrders();
+ const items=[...Object.entries(hold).map(([n,h])=>({n,s:1,h})),...pos.map((q,i)=>({n:q.n,q,i}))];
+ const k=items.map(x=>x.n+(x.s?"s":x.i)).join();
+ if(k!=sig){sig=k;$("pos").innerHTML=items.map((x,j)=>`<div class="it" data-n="${x.n}"><span id="pi${j}"></span><button ${x.s?`data-s="${x.n}"`:`data-f="${x.i}"`}>${x.s?"Продать всё":"Закрыть"}</button></div>`).join("")||'<p class="m">Открытых позиций нет.</p>'}
+ let sum=0;items.forEach((x,j)=>{const a=by(x.n),q=x.q,p=x.s?x.h.q*a.p-x.h.cost:pnl(q),base=x.s?x.h.cost:q.m,cl=p<0?"r":"g",sg=p<0?"−":"+";sum+=p;
+  $("pi"+j).innerHTML=`<b>${x.n}</b> ${x.s?"спот":(q.d>0?"лонг":"шорт")+" ×"+q.lv+(q.x?" кросс":" изол.")} <b class="${cl}">${sg}${fmt(Math.abs(p))} (${sg}${Math.abs(p/base*100).toFixed(1)}%)</b><br>Вход <b>${fmt(x.s?x.h.cost/x.h.q:q.e)}</b> → сейчас <b>${fmt(a.p)}</b><br>${x.s?"Куплено":"Объём"}: <b>${qf(x.s?x.h.q:q.size)} ${x.n}</b> на <b>${fmt(x.s?x.h.cost:q.size*q.e)} USDT</b><br><small class="m">${x.s?"стоимость сейчас "+fmt(x.h.q*a.p)+" USDT":"маржа "+fmt(q.m)+", ликвидация "+liqText(q)+(q.sl?", стоп "+fmt(q.sl):"")+(q.tp?", тейк "+fmt(q.tp):"")}</small>`});
+ $("tot").innerHTML=items.length?`<b class="${sum<0?"r":"g"}">${sum<0?"−":"+"}${fmt(Math.abs(sum))} USDT</b>`:""}
+function ui(){
+ const eq=cash+Object.entries(hold).reduce((s,[n,h])=>s+h.q*by(n).p,0)+pos.reduce((s,q)=>s+(q.x?q.m+pnl(q):Math.max(0,q.m+pnl(q))),0)+reserved();
+ $("acc").innerHTML=`Баланс <b>${fmt(cash)}</b> USDT <span class="m">капитал ${fmt(eq)}, цель 1 000 000</span>`;
+ const k=cur.st,f=fearGreed(k);$("fg").innerHTML=`Ставка <b>${rate.toFixed(2)}%</b> · Инфляция <b>${EC.infl.toFixed(1)}%</b><br>Страх и жадность (${k?"акции":"крипта"}): <b class="${f<40?"r":f>60?"g":""}">${f} ${f<20?"паника":f<40?"страх":f<=60?"нейтрально":f<=80?"жадность":"эйфория"}</b>`;
+ $("clock").textContent=stamp(T)+(weekend(T)?" · выходной":"");
+ $("title").innerHTML=`<b>${cur.n}/USDT</b> <span>${fmt(cur.p)}</span> <span class="m">капитализация ${cap(cur.p*cur.sup)}${k&&weekend(T)?", биржа закрыта":""}</span>`;
+ if(!won&&cash>=1e6){won=true;$("spd").value=0;say("Победа! На балансе миллион USDT.");alertBox()}
+ else if(eq<5)say("Депозит потерян. Нажмите «Новая игра».");
+ drawPos();est();desc();draw()}
+const num=id=>+$(id).value.replace(",",".")||0;
+function est(){const a=cur,v=num("amt"),lv=+$("lev").value;$("est").innerHTML=mode!="F"||!v?"":[["sl","Стоп-лосс"],["tp","Тейк-профит"]].map(([id,name])=>{const p=num(id);if(!p)return"";const d=(id=="tp")==(p>a.p)?1:-1,size=v*lv/a.p,res=size*(p-a.p)*d-(v*lv+size*p)*ff(a,lv),liq=cross?a.p-d*(xeq()-.05*v-xthr()-v*lv*ff(a,lv))/size:a.p*(1-d*.95/lv);return `<p>${name}, ${d>0?"лонг":"шорт"}: `+(id=="sl"&&(p-liq)*d<=0?`<b class="r">раньше сработает ликвидация по ${fmt(liq)}, потеря всей маржи ${fmt(v)} USDT</b>`:`<b class="${res<0?"r":"g"}">${res<0?"убыток −":"прибыль +"}${fmt(Math.abs(res))} USDT</b> (${(res/v*100).toFixed(0)}% маржи)`)+"</p>"}).join("")}
+const INFO=Object.fromEntries("BNB:токен крупной биржевой экосистемы,SOL:быстрый блокчейн и площадка мемкоинов,XRP:сеть для международных платежей,ADA:блокчейн с академическим подходом,DOGE:старейший мемкоин с собакой,TRX:сеть для переводов стейблкоинов,AVAX:платформа с подсетями,LINK:оракулы с данными для смарт-контрактов,DOT:сеть связанных блокчейнов,TON:блокчейн рядом с мессенджером,LTC:ветеран платежей,BCH:форк биткоина с крупными блоками,NEAR:масштабируемая платформа,UNI:токен децентрализованного обменника,ICP:распределённые вычисления,APT:молодой быстрый блокчейн,ATOM:интернет блокчейнов,XLM:дешёвые переводы,ETC:исходная ветка эфира,FIL:децентрализованное хранение,ARB:второй уровень для эфира,OP:второй уровень и набор для сетей,SUI:блокчейн для игр и приложений,INJ:сеть для деривативов,HBAR:корпоративный реестр,VET:учёт цепочек поставок,AAVE:крипто-кредитование,MKR:управление стейблкоином,RNDR:аренда видеокарт,GRT:поиск по данным блокчейнов,ALGO:платформа с быстрым финалом,SEI:сеть для трейдинга,TIA:модульный слой данных,FTM:быстрые смарт-контракты,SAND:игровая метавселенная,MANA:виртуальная земля,PEPE:мем с лягушкой,SHIB:мем-экосистема с собакой,WIF:собака в шапке,BONK:мемкоин сети Solana,FLOKI:мем с планами на игры,ORDI:токен на сети биткоина,JUP:агрегатор обменов,PYTH:рыночные оракулы,BOME:мем-архив интернета,TURBO:мемкоин, придуманный с ИИ,MOG:кот и интернет-сленг,PONKE:крошечный мем с обезьяной".split(",").reduce((o,s)=>{const i=s.indexOf(":");if(i<0)o[o.length-1][1]+=","+s;else o.push([s.slice(0,i),s.slice(i+1)]);return o},[]));
+"KVAK:лягушонок с озвучкой, клипы с ним расходятся по соцсетям;HOMYAK:хомяк из игры-кликалки;BABKA:мем про бабушку-трейдера;SHAURMA:монета уличной еды с локальным фан-клубом;KOTLETA:шутка про сделки на всю котлету;GIGAGUS:накачанный гусь, есть художники и стикеры;NOSOK:носок без пары, команда анонимна;CHEBUR:ностальгический мем с узнаваемым персонажем;DEDINSIDE:мрачный мем для молодой аудитории;MOONPES:очередная собака, летящая на Луну".split(";").forEach(x=>{const[n,t]=x.split(":");INFO[n]=t});
+const STORY={KVAK:"Началось с 7-секундного ролика, где лягушонок орёт на красную свечу.",HOMYAK:"Выросла из игры-кликалки: игроки натапали монеты и теперь решают, держать или слить.",BABKA:"Бабушка из вирусного интервью советует «брать на просадке». Сама о монете, похоже, не знает.",SHAURMA:"Несколько ларьков в шутку принимают её к оплате.",KOTLETA:"Талисман трейдеров, которые заходят всем депозитом.",GIGAGUS:"Художники рисуют накачанного гуся быстрее, чем команда пишет планы.",NOSOK:"Носок без пары. Сайт из одной страницы, и это, говорят, концепция.",CHEBUR:"Ставка на ностальгию: персонаж знаком с детства.",DEDINSIDE:"Монета для тех, кто смотрит на портфель в три часа ночи.",MOONPES:"Двадцатая собака на Луну за сезон, но с собственным гимном."};
+function clues(a){const k=[...a.n].reduce((s,c)=>s+c.charCodeAt(0),0),cl=v=>Math.max(0,Math.min(1,v)),w=i=>((k*(i+3))%11-5)/28,q=i=>cl(a.q+w(i)),r=i=>cl(a.rk+w(i)),t=(v,arr)=>arr[Math.min(2,v*3|0)];
+ const L=[["Команда",t(r(1),["основатель выступает под своим именем и проводит эфиры","ники известны, лиц никто не видел","аккаунты разработчиков созданы на прошлой неделе"])],
+ ["Ликвидность",r(2)<.33?`заблокирована на ${12+(k%3)*6} мес.`:r(2)<.66?"заблокирована на 1 месяц":"не заблокирована, команда обещает «позже»"],
+ ["Топ-10 кошельков",`${Math.round(12+r(3)*62)}% эмиссии`],
+ ["Контракт",t(r(4),["прошёл аудит, выпуск новых монет отключён","самопроверка, аудит «в процессе»","владелец может допечатать монеты и менять комиссию"])],
+ ["Держатели",`${Math.round(300+q(5)**2*18000)}, за неделю ${q(6)>.5?"+":"−"}${Math.round(Math.abs(q(6)-.5)*90)}%`],
+ ["Комьюнити",t(q(7),["в чате в основном боты и «когда листинг?»","есть активное ядро, новички заходят редко","люди сами делают мемы, стикеры и ролики"])],
+ ["Слухи",t(q(8),["инфлюенсер удалил пост о монете","пара блогеров упомянула вскользь","крупные кошельки понемногу докупают"])]];
+ return `<b>${a.n}</b>. ${STORY[a.n]}<br>`+L.map(([n,v])=>`• <span class="m">${n}:</span> ${v}`).join("<br>")}
+const qf=v=>v.toLocaleString("ru",{maximumFractionDigits:v>=1000?2:v>=1?4:8});
+const TOTAL={BTC:21e6,BNB:2e8,XRP:1e11,ADA:45e9,TRX:0,DOGE:0,ETH:0,SOL:6e8,LTC:84e6,BCH:21e6};
+function emission(a){if(a.st)return"";const k=[...a.n].reduce((s,c)=>s+c.charCodeAt(0),0);
+ let total=TOTAL[a.n]??(a.n=="HOMYAK"?a.sup:a.sup/(.45+(k%12)*.05));if(!total||total<a.sup)total=a.sup;
+ const rest=total-a.sup,free=a.n=="BTC"?0:rest*(k%4)*.1,lock=rest-free,row=(n,v)=>`<br>• <span class="m">${n}:</span> ${qf(Math.round(v))} ${a.n} (${(v/total*100).toFixed(1)}%)`;
+ return `<b>Эмиссия ${a.n}</b>`+row(TOTAL[a.n]===0?"Всего выпущено, без жёсткого лимита":"Общая эмиссия",total)+row("В циркуляции",a.sup)+row("Разлочено всего",a.sup+free)+row(a.n=="BTC"?"Ещё не добыто":"Залочено",lock)+"<br><br>"}
+function desc(){descText();$("desc").innerHTML=emission(cur)+$("desc").innerHTML}
+function descText(){const a=cur,i=INFO[a.n];if(a.mc){$("desc").innerHTML=(a.dead?'<b class="r">Проект соскамился.</b><br>':"")+clues(a)+'<br><small class="m">Зацепки неточные: они меняют шансы, но ничего не гарантируют.</small>';return}if(!i){$("desc").innerHTML="";return}const k=a.n.charCodeAt(0)+a.n.length,n=(k%5-2)*.1,v=a.q+n,r=a.rk+n;
+ $("desc").innerHTML=`<b>${a.n}</b>: ${i}. `+(a.dead?'<b class="r">Проект соскамился.</b>':`${a.mc?"Микрокап: возможны и сотни иксов, и ноль. ":FD[k%FD.length]+" вложил около "+cap(Math.max(1e6,a.c0*(.004+.04*a.q)))+". "}${v>.66?"Сообщество быстро растёт.":v>.33?"Интерес держится ровно.":"Активность в соцсетях угасает."} ${r>.66?"Крупная доля эмиссии лежит на нескольких кошельках.":r>.33?"Впереди разблокировки токенов команды.":"Ликвидность заблокирована, код проверяли аудиторы."}`)+'<br><small class="m">Всё выдумано для игры. Намёки не гарантируют роста или падения.</small>'}
+function alertBox(){$("title").scrollIntoView();$("acc").innerHTML="🏆 Вы прошли игру: "+fmt(cash)+" USDT"}
+function chips(id,names,isOn,fn){$(id).innerHTML="";names.forEach(n=>{const b=document.createElement("button");b.textContent=n;if(isOn(n))b.className="on";b.onclick=()=>{fn(n);controls();ui()};$(id).append(b)})}
+function controls(){
+ chips("tfs",Object.keys(TF),n=>n==tf,n=>{tf=n;off=0;zoom=80;first=null});
+ chips("inds",Object.keys(on),n=>on[n],n=>on[n]=!on[n]);
+ chips("tools",["Уровень","Тренд","Линейка","Стереть","−","+"],n=>n==tool,n=>{first=null;if(n=="Стереть"){draws[cur.n]=[];tool=""}else if(n=="+")zoom=Math.max(15,zoom*.7|0);else if(n=="−")zoom=Math.min(500,zoom*1.4|0);else tool=tool==n?"":n});
+ const F=mode=="F";$("lmt").hidden=F;$("xi").className=cross?"":"on";$("xc").className=cross?"on":"";$("mS").className=F?"":"on";$("mF").className=F?"on":"";$("fut").hidden=!F;
+ $("fee").textContent=F?`Комиссия ${pc2(ff(cur,+$("lev").value))} от объёма (${pc2(ff(cur,+$("lev").value)*$("lev").value)} от маржи), фандинг 0,01% за 8 ч`:"Комиссия "+pc2(sf(cur));
+ $("buy").textContent=F?"Открыть лонг":"Купить";$("sell").textContent=F?"Открыть шорт":"Продать";
+ $("lev").max=cur.max;$("lv").textContent="×"+$("lev").value+" (макс. ×"+cur.max+")"}
+chips("pct",["10%","25%","50%","100%"],()=>0,n=>{const p=parseInt(n)/100,lv=mode=="F"?+$("lev").value:0;$("amt").value=Math.floor(free()*p/(1+(lv?lv*ff(cur,lv):0))*100)/100});
+$("mS").onclick=()=>{mode="S";controls()};$("mF").onclick=()=>{mode="F";controls()};
+$("xi").onclick=()=>{cross=false;controls();est()};$("xc").onclick=()=>{cross=true;controls();est()};
+$("ords").onclick=e=>{const id=e.target.dataset.o;if(!id)return;const i=orders.findIndex(o=>o.id==id);if(i<0)return;if(orders[i].d>0)cash+=orders[i].v;orders.splice(i,1);save();ui()};
+$("lev").oninput=()=>{controls();est()};$("sl").oninput=$("tp").oninput=$("amt").oninput=est;$("buy").onclick=()=>{order(1);ui()};$("sell").onclick=()=>{order(-1);ui()};
+const choose=n=>{cur=by(n);off=0;first=null;$("sl").value=$("tp").value=$("lp").value="";$("lev").value=2;controls();ui()};
+$("list").onclick=e=>{const d=e.target.closest("[data-n]");if(d)choose(d.dataset.n)};
+$("list").onkeydown=e=>{if(e.key=="Enter")$("list").onclick(e)};
+$("pos").onclick=e=>{const b=e.target.dataset;if(b.s){const a=by(b.s);if(a.st&&weekend(T))return say("Биржа закрыта");const h=hold[b.s];cash+=h.q*a.p*(1-sf(a));ST.fee+=h.q*a.p*sf(a);log(`Спот: продажа ${b.s} по ${fmt(a.p)}`,h.q*a.p*(1-sf(a))-h.cost);delete hold[b.s]}else if(b.f){const q=pos[b.f];if(by(q.n).st&&weekend(T))return say("Биржа закрыта");close(q,"Закрыто")}else{const d=e.target.closest("[data-n]");if(d)choose(d.dataset.n);return}sig="";save();ui()};
+$("q").oninput=drawList;$("kc").onclick=()=>{kind=0;drawList()};$("ks").onclick=()=>{kind=1;drawList()};$("km").onclick=()=>{kind=2;drawList()};
+let drag=null,pinch=null;const at=e=>({x:e.offsetX,y:e.offsetY}),pts=new Map,gap=()=>{const[p,q]=[...pts.values()];return Math.abs(p-q)||1};
+cv.onpointerdown=e=>{const m=at(e);mouse=m;pts.set(e.pointerId,m.x);cv.setPointerCapture(e.pointerId);if(pts.size==2){drag=null;pinch={d:gap(),z:zoom};return}if(tool){const pt={t:cv.geo.time(m.x),p:cv.geo.IY(m.y)},d=draws[cur.n]||(draws[cur.n]=[]);
+  if(tool=="Уровень")d.push({type:"h",p:pt.p});else if(!first)first=pt;else{if(tool=="Тренд")d.push({...first,t2:pt.t,p2:pt.p});first=null}}else drag={x:m.x,off};draw()};
+cv.onpointermove=e=>{mouse=at(e);if(pts.has(e.pointerId))pts.set(e.pointerId,mouse.x);if(pinch&&pts.size==2)zoom=Math.max(15,Math.min(500,Math.round(pinch.z*pinch.d/gap())));if(drag)off=drag.off+(mouse.x-drag.x)/cv.geo.w;draw()};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);drag=pinch=null;if(e.pointerType=="touch")mouse=null};cv.onpointerleave=()=>{mouse=null};
+cv.onwheel=e=>{e.preventDefault();zoom=Math.max(15,Math.min(500,Math.round(zoom*(e.deltaY>0?1.12:.89))));draw()};
+const KEY="zlp2";
+function save(){try{localStorage.setItem(KEY+"t",JSON.stringify(A.map(a=>a.tr)));localStorage.setItem(KEY,JSON.stringify({orders,T,cash,H,ST,hold,pos,news,won,plan,A:A.map(a=>[a.p,a.d0,a.q,a.rk,a.ml,a.mg,a.rugAt,a.dead,a.fud,a.legs,a.cyc,a.ath,a.t0,a.Z,a.zc,a.tg]),EC})),localStorage.setItem(KEY+"r",rate),localStorage.setItem(KEY+"h",JSON.stringify([hs,hw,E,fh,2]))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){({T,cash,hold,pos,news,won,plan}=s);orders=s.orders||[];H=s.H||H;ST=s.ST||ST;rate=+localStorage.getItem(KEY+"r")||4.5;let v;[hs,hw,E,fh=[[],[]],v]=JSON.parse(localStorage.getItem(KEY+"h"))||[null,0,[null,null]];if(v!=2)hs=null;A.forEach((a,i)=>{if(!s.A[i])return;[a.p,a.d0,a.q,a.rk,a.ml,a.mg,a.rugAt,a.dead,a.fud,a.legs,a.cyc,a.ath,a.t0,a.Z,a.zc,a.tg]=s.A[i];EC=s.EC||EC;if(a.mc)a.ml=0;a.ema=a.an=a.p;a.p=Math.min(a.p,lim(a))})}}catch(e){}
+try{const tr=JSON.parse(localStorage.getItem(KEY+"t"));if(tr)A.forEach((a,i)=>a.tr=tr[i])}catch(e){}
+fate();
+if(!T){T=480;plan=[600,2*1440+900,4*1440+700]}
+trace();
+if(hs==null){hs=T;const a=by("HOMYAK");a.p=a.d0=a.c0/a.sup;a.dead=a.fud=a.rugAt=a.ml=0}
+let armed=0;$("reset").onclick=()=>{if(!armed){armed=1;$("reset").textContent="Точно сбросить?";setTimeout(()=>{armed=0;$("reset").textContent="Новая игра"},3000);return}try{localStorage.removeItem(KEY)}catch(e){}cash=1000;H=[];ST={win:0,loss:0,stop:0,fee:0};hold={};pos=[];orders=[];news=[];won=false;T=480;plan=[600];A=[];mk(C,0);mk(S,1);mkm();start();EC=newEC();rate=4.5;hs=null;E=[null,null];fh=[[],[]];fate();trace();cur=A[0];sig="";draws={};controls();drawList();drawNews();ui()};
+$("hb").onclick=()=>{drawHist();$("hd").showModal()};$("hx").onclick=()=>$("hd").close();
+controls();drawList();drawNews();ui();
+let n=0;setInterval(()=>{const s=+$("spd").value;if(!s)return;for(let i=0;i<s/4||(s==1&&n%4==0&&i<1);i++){if(s==1&&n%4)break;tick()}if(++n%4==0){drawList();save()}ui()},250);
+addEventListener("resize",draw);
+</script></body></html>

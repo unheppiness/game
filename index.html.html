@@ -24,15 +24,15 @@ canvas{width:100%;height:440px;display:block;touch-action:none;cursor:crosshair}
 input[type=range]{width:100%;padding:0}
 #msg{min-height:20px;color:var(--a)}
 #acc,#fg{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#title{height:44px;overflow:hidden;align-content:start}#clock{min-width:9em}#desc:empty{display:none}
-[id^=pi]{flex:1;min-width:0}[id^=pi] div,#tot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pos button{flex:none;width:96px}
+[id^=pi]{flex:1;min-width:0}[id^=pi] div,#tot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.act{flex:none;width:104px;display:flex;flex-direction:column;gap:8px}.act button{width:100%;border-radius:10px}button.cl{border:1px solid #f23645;background:rgba(242,54,69,.14);color:#f23645;font-weight:600;border-radius:10px}
 #clock{width:100%;white-space:nowrap;overflow:hidden}#msg{height:40px;overflow:hidden}#est p{height:40px;overflow:hidden}
 </style></head><body>
 <header><b class="z">BANANS</b><span id="acc"></span><span id="fg"></span>
-<span class="row"><span id="clock" class="m"></span><select id="spd" aria-label="Скорость"><option value="0">Пауза</option><option value="1" selected>1 мин/с</option><option value="15">15 мин/с</option><option value="60">1 ч/с</option><option value="1440">1 день/с</option></select><button id="hb">История</button><button id="reset">Новая игра</button></span></header>
+<span class="row"><span id="clock" class="m"></span><select id="spd" aria-label="Скорость"><option value="0">Пауза</option><option value="1" selected>1 мин/с</option><option value="15">15 мин/с</option><option value="60">1 ч/с</option><option value="1440">1 день/с</option><option value="10080">1 неделя/с</option></select><button id="hb">История</button><button id="reset">Новая игра</button></span></header>
 <dialog id="hd" style="width:94%;max-width:560px;max-height:85%;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:8px;padding:10px"><div class="row" style="justify-content:space-between"><b>История сделок</b><button id="hx">Закрыть</button></div><div id="hs"></div><div id="hl"></div></dialog>
 <main><div style="display:grid;gap:8px;min-width:0;align-content:start">
-<section><div class="row" id="title"></div><div class="row" id="tfs"></div><div class="row" id="inds"></div><div class="row" id="tools"></div><canvas id="c"></canvas></section><section id="desc"></section>
-<section><b>Мои позиции</b> <span id="tot"></span><div id="pos"></div><div id="ords"></div></section>
+<section><div class="row" id="title"></div><div class="row" id="tfs"></div><div class="row" id="inds"></div><div class="row" id="tools"></div><canvas id="c"></canvas></section><section id="desc"></section><section id="ls"></section>
+<section><b>Мои позиции</b> <span id="tot"></span><button id="ca" class="cl" style="width:100%;margin:6px 0" hidden>Закрыть все позиции</button><div id="pos"></div><div id="ed" hidden></div><div id="ords"></div></section>
 <section><div class="row"><button id="mS">Спот</button><button id="mF">Фьючерсы</button><span class="m" id="fee"></span></div>
 <p><label>Сумма, USDT (для фьючерсов это маржа) <input id="amt" type="number" min="1" value="100"></label></p>
 <div class="row" id="pct"></div>
@@ -59,7 +59,7 @@ const MC="KVAK .0012 .001,HOMYAK .00004 .004,BABKA .003 .005,SHAURMA .0005 .0018
 function mkm(){MC.split(",").forEach(x=>{const[n,p,c]=x.split(" ");mk(n+" "+p+" "+c+" 3",0);Object.assign(A[A.length-1],{mc:1,sd:.18,b:.5})})}
 let rate=4.5;
 mk(C,0);mk(S,1);mkm();
-function start(){A.forEach(a=>{if(!a.st&&!a.mc){a.p=a.n=="BTC"?22000:a.p*.4;a.ema=a.an=a.d0=a.p}})}start();
+function start(){A.forEach(a=>{if(a.st)a.sd*=1.4;if(!a.st&&!a.mc){a.p=a.n=="BTC"?22000:a.p*.4;a.ema=a.an=a.d0=a.p}})}start();
 const by=n=>A.find(a=>a.n==n),mood={0:0,1:0},ms={0:0,1:0};
 const weekend=t=>((Math.floor(t/1440)%7)+7)%7>4;
 /* режимы: 0 боковик, 1 тренд вверх, 2 тренд вниз, 3 коррекция/откат */
@@ -99,8 +99,22 @@ const VIP=[["Президент США Рональд Дамп",1],["Предс�
 /* [бычий рынок вверх, бычий вниз, медвежий вверх, медвежий вниз] */
 const SAY_P=[["Наша экономика сильна как никогда, рынки будут расти","Мы сделаем страну мировой столицей крипты","Биткоин пойдёт в государственный резерв"],["Рынки перегреты, правительство будет наводить порядок","Вводим новые пошлины для всех","Крипта угрожает нашей валюте, готовим ограничения"],["Худшее позади, мы не дадим рынку упасть","Готовим огромный пакет поддержки","Крепкие активы нужны стране, биткоин в их числе"],["Впереди тяжёлые времена, придётся затянуть пояса","Спекуляции пора прекратить","Повышаем налог на доходы с инвестиций"]];
 const SAY=[["Это только начало, биткоин будет стоить гораздо дороже","Мы докупаем на миллиард долларов","Кто продаёт сейчас, потом пожалеет","Институционалы только заходят в рынок"],["Все вокруг стали гениями инвестиций, я выхожу в кеш","Мы зафиксировали часть позиций","Это пузырь, и он громко лопнет","Плечи на рынке опасно велики"],["Дно где-то здесь, мы начинаем покупать","Страх на максимуме, лучшее время для покупок","Крупные кошельки снова накапливают","Фундамент не изменился, мы держим"],["Это ещё не дно, дальше будет больнее","Мы продаём всё рискованное","Ждите банкротств среди слабых игроков","Наличные сейчас лучший актив"]];
-function speech(){const[w,p]=pick(VIP),bull=A[0].cyc%2==1,up=R()<(bull?.72:.3),q=pick((p?SAY_P:SAY)[(bull?0:2)+(up?0:1)]);
- shock(w+": «"+q+"»",up?1:-1,p&&R()<.5?"all":0,p?1.3:.7,false,p?"Заявление главы государства двигает крепкие активы и весь рынок.":"Крипторынок реагирует на заявление.")}
+WHO.splice(0,WHO.length,...WHO.filter(w=>!/Президент/.test(w)),"Аналитик Марк Вейланд","Фонд Northwind Capital");
+VIP.push(["Глава банка Goldberg Sachs Дэвид Соломонов"],["Инвестор Рэй Далиан"],["Аналитик Кэти Вуди"],["Глава JP Organ Джейми Даймонд"],["Фонд Iron Harbor"],["Трейдер Артур Хейс-Младший"],["Экономист Нуриэль Рубинчик"]);
+/* президенты говорят только о BTC, ETH и акциях */
+const PC=[["Мы включим {a} в стратегический резерв","Наша страна будет дружить с теми, кто держит {a}","Банкам разрешено работать с активом {a}"],["Мы не позволим активу {a} подрывать национальную валюту","Готовим жёсткий налог на операции с активом {a}","Регуляторы получили приказ проверить рынок: {a} под вопросом"]];
+const PS=[["{a}: это гордость нашей экономики, поможем заказами","Снижаем налоги для бизнеса, {a} выиграет","Государство вложится в проекты, где участвует {a}"],["{a} слишком долго зарабатывала на стране, начинаем проверку","Вводим пошлины, которые ударят по {a}","Требуем разделить бизнес {a}"]];
+const stocks=()=>A.filter(a=>a.st&&!a.dead);
+function speech(){const[w,p]=pick(VIP),bull=A[0].cyc%2==1,up=R()<(bull?.72:.3),d=up?1:-1;
+ if(!p)return shock(w+": «"+pick(SAY[(bull?0:2)+(up?0:1)])+"»",d,0,.7,false,"Крипторынок реагирует на заявление.");
+ const x=R();if(x<.65){const a=A[x<.4?0:1];shock(w+": «"+pick(PC[up?0:1]).replace("{a}",a.n)+"»",d,[a],1.5,false,"Заявление главы государства: реагирует "+a.n+".")}
+ else{const one=x<.85,a=pick(stocks());shock(w+": «"+pick(PS[up?0:1]).replace("{a}",one?a.n:"крупный бизнес")+"»",d,one?[a]:1,one?1.8:.7,false,"Заявление главы государства двигает акции.")}}
+/* новости компаний */
+const CN=[["{a}: отчёт лучше ожиданий, выручка растёт",1,2],["{a}: отчёт разочаровал, прогноз снижен",-1,2],["{a} получила многомиллиардный контракт",1,1.5],["{a} объявила обратный выкуп акций",1,1],["{a} представила прорывной продукт",1,1.6],["{a}: массовый отзыв продукции",-1,1.4],["Антимонопольная служба подала иск против {a}",-1,1.6],["{a} увольняет тысячи сотрудников, инвесторы ждут роста прибыли",1,.8],["Гендиректор {a} внезапно уходит в отставку",-1,1.5],["Аналитик Лиза Кроуфорд повышает цель по {a}",1,.8],["Фонд Black Heron открыл крупный шорт против {a}",-1,1.3],["Утечка данных клиентов {a}",-1,1.2],["{a} договорилась о крупном поглощении",1,1.1],["{a} повышает дивиденды",1,.7],["Хакеры остановили сервисы {a}",-1,1.3],["Инсайдеры {a} распродают акции",-1,1],["{a} входит в рынок искусственного интеллекта",1,1.4],["Завод {a} остановлен из-за перебоев поставок",-1,1.2]];
+function corp(){const[t,d,k]=pick(CN),a=pick(stocks());shock(t.replace("{a}",a.n),d,[a],k,false,"Акции "+a.n+" реагируют на новость.")}
+/* рынки, финансы, экономика: [заголовок, знак, что двигает: 0 крипта, 1 акции, all] */
+const MN=[["Агентство Ledger News: приток в крипто-ETF бьёт рекорд",1,0],["Отток из крипто-ETF третью неделю подряд",-1,0],["Биржа CoinHarbor приостановила вывод средств",-1,0],["Стейблкоины выпустили ещё на миллиарды долларов",1,0],["Крупный майнер Volt Mining распродаёт запасы",-1,0],["Платёжный гигант PayNova подключает оплату криптой",1,0],["Уолл-стрит: индексы обновляют максимум",1,1],["Банк Meridian Trust сообщает о дыре в балансе",-1,"all"],["Пенсионные фонды увеличивают долю акций",1,1],["Доходности гособлигаций США резко выросли",-1,"all"],["Безработица в США ниже прогнозов",1,1],["Безработица в США растёт быстрее ожиданий",-1,1],["ВВП США превзошёл ожидания",1,"all"],["Розничные продажи в США падают",-1,1],["Нефть дорожает из-за перебоев в поставках",-1,"all"],["США и Китай согласовали торговое перемирие",1,"all"],["Обострение торговой войны США и Китая",-1,"all"],["Экономист Виктор Ланге: рецессия ближе, чем кажется",-1,"all"],["Стратег Нора Блэкуэлл: деньги возвращаются в риск",1,"all"],["Рейтинговое агентство Morrow понизило прогноз по США",-1,"all"]];
+function mnews(){const[t,d,sc]=pick(MN);shock(t,d,sc,.6,false,"Участники рынка переоценивают риски.")}
 /* smart money: ордер-блоки, имбалансы, фитили */
 const ZT=[[240,"4ч",1],[1440,"1д",2],[10080,"1н",3.5]];
 function zscan(a,x,y,z,label,w){const Z=a.Z||(a.Z=[]),add1=(lo,hi,d,t)=>{if(hi>lo&&!Z.some(q=>q.d==d&&lo<q.hi&&hi>q.lo&&q.w>=w))Z.push({lo,hi,d,w,n:t+" "+label});if(Z.length>14)Z.shift()};
@@ -180,7 +194,7 @@ function fates(){
  if(R()<.06){const a=pick(C0),up=R()<.5;post(a.n+(up?": слухи о крупном листинге":": паника в чате проекта"),"Информация не подтверждена. Такие слухи часто ничем не заканчиваются.",up?1:-1)}}
 function shock(text,dir,sc,power,swan,body){
  let one=sc=="one"?pick(A.filter(a=>a.st)):null;const f=pick(FD);text=text.replace("{x}",one?one.n:"").replace("{f}",f);body=(body||"Событие не ожидал почти никто. Ликвидность исчезает, биржи фиксируют волну ликвидаций, а "+f+" экстренно пересматривает позиции.").replace("{f}",f);
- A.forEach(a=>{if(a.mc&&dir>0&&a.p>lim(a)*.5)return;if(one?a!=one:sc!="all"&&sc!=a.st)return;
+ A.forEach(a=>{if(a.mc&&dir>0&&a.p>lim(a)*.5)return;if(Array.isArray(sc)?!sc.includes(a):one?a!=one:sc!="all"&&sc!=a.st)return;
   const k=dir*a.sd*power*(one?2:1)*(.6+R()*.8);
   a.p*=Math.exp(k*.8);a.boost=R()<.15&&!swan?-k*.6:k*.6;a.bl=1440*(1+R()*2);a.vm=Math.min(3,a.vm+(swan?1.5:.6))});
  [0,1].forEach(k=>{if(sc=="all"||sc==k)ms[k]+=dir*(swan?45:12)});
@@ -189,11 +203,13 @@ let plan=[];
 function events(){
  const day=Math.floor(T/1440),m=((T%1440)+1440)%1440;
  if(m==0&&day%7==0){const d=[0,1,2,3,4].sort(()=>R()-.5).slice(0,2+(R()<.5));plan=d.map(x=>(day+x)*1440+480+(R()*720|0))}
- if(plan.includes(T)){const e=pick(EV);if(!/^Инфляция/.test(e[0]))shock(e[0],e[1],e[2],.9,false,e[3])}
+ if(plan.includes(T)){const e=pick(EV);if(!/^Инфляция|резидент/.test(e[0]))shock(e[0],e[1],e[2],.9,false,e[3])}
  if(m==600&&!weekend(T))fates();
  if(day%21==10&&m==750)cpi();
  if(day%21==3&&m==840)fed();
  if(day%4==1&&m==660+day%7*40)speech();
+ if(day%2==0&&m==540+day%5*70)mnews();
+ if(!weekend(T)&&(m==630||m==900&&R()<.5))corp();
  if(!weekend(T)&&R()<1/(1440*100)){const up=R()<.2;shock(up?pick(["крупнейшая экономика вводит криптовалюту в резервы","прорыв в энергетике обвалил цены на топливо"]):pick(["крах крупнейшего стейблкоина","внезапный военный конфликт","банкротство системного банка"]),up?1:-1,"all",up?2.5:4,true)}
  if(R()<1/900){const a=pick(A.filter(a=>a.max<=25&&!a.pd&&!a.mc&&!a.dead&&!a.fud));if(a){const big=a.max<=10;a.pl=a.pd=60+R()*600|0;a.pa=(R()<.75?1:-1)*(big?.3+R()*.8:.08+R()*.2)}}
 }
@@ -217,7 +233,7 @@ function tick(){T++;events();
   if(!q.x&&x<=-q.m*.95){close(q,"Ликвидация")}
   else if(q.sl&&(a.p-q.sl)*q.d<=0)close(q,"Стоп-лосс");else if(q.tp&&(a.p-q.tp)*q.d>=0)close(q,"Тейк-профит");
   else if(T%480==0){const fd=q.m*q.lv*.0001;q.m-=fd;ST.fee+=fd}}
- runOrders();
+ runOrders();if(T%60==0)crowd();
  if(xpos().length&&xeq()<=xthr()){xpos().forEach(q=>close(q,"Ликвидация"));if(cash>0){log("Кросс-ликвидация: списан свободный баланс",-cash);ST.stop+=cash;cash=0}say("Кросс-ликвидация: все кросс-позиции закрыты, свободный баланс списан")}
 }
 const sf=a=>a.mc||a.max<=20?.003:a.max>=75?.001:.002,ff=(a,lv)=>sf(a)*.5+.0003+lv*5e-6,pc2=v=>(v*100).toFixed(2).replace(".",",")+"%";
@@ -233,13 +249,44 @@ const stamp=t=>{const d=new Date(Date.UTC(2026,5,1)+t*6e4),z=v=>String(v).padSta
 let orders=[],cross=false,osig="";
 const xpos=()=>pos.filter(q=>q.x),xeq=()=>cash+xpos().reduce((s,q)=>s+q.m+pnl(q),0),xthr=()=>.05*xpos().reduce((s,q)=>s+q.m,0);
 const free=()=>Math.max(0,cash+Math.min(0,xpos().reduce((s,q)=>s+pnl(q),0)));
-const reserved=()=>orders.reduce((s,o)=>s+(o.d>0?o.v:0),0);
+const reserved=()=>orders.reduce((s,o)=>s+(o.r??(o.d>0?o.v:0)),0);
 function liqText(q){if(!q.x)return fmt(q.e-q.d*.95*q.m/q.size);const net=xpos().filter(x=>x.n==q.n).reduce((s,x)=>s+x.size*x.d,0),p=by(q.n).p-(xeq()-xthr())/net;return net&&p>0?fmt(p):"нет"}
 function spotBuy(a,v,px,tag){const h=hold[a.n]||(hold[a.n]={q:0,cost:0});h.q+=v*(1-sf(a))/px;h.cost+=v;ST.fee+=v*sf(a);log(`Спот${tag}: покупка ${a.n} на ${fmt(v)} по ${fmt(px)}`)}
 function spotSell(a,q,px,tag){const h=hold[a.n];q=Math.min(h.q,q);if(q>h.q*.995)q=h.q;log(`Спот${tag}: продажа ${a.n} по ${fmt(px)}`,q*px*(1-sf(a))-h.cost*q/h.q);ST.fee+=q*px*sf(a);h.cost*=1-q/h.q;h.q-=q;cash+=q*px*(1-sf(a));if(h.q*px<.01)delete hold[a.n];return q}
-function runOrders(){for(const o of [...orders]){const a=by(o.n);if(!a.c||a.st&&weekend(T)||!(o.d>0?a.c[2]<=o.px:a.c[1]>=o.px))continue;orders.splice(orders.indexOf(o),1);
- if(o.d>0)spotBuy(a,o.v,o.px," лимит");else if(hold[o.n])spotSell(a,o.q,o.px," лимит");else continue;say(`Лимитный ордер исполнен: ${o.n} по ${fmt(o.px)}`)}}
-function drawOrders(){const k=orders.map(o=>o.id).join();if(k==osig)return;osig=k;$("ords").innerHTML=(orders.length?"<p><b>Лимитные ордера</b></p>":"")+orders.map(o=>`<div class="it"><span><b>${o.n}</b> ${o.d>0?"покупка":"продажа"} по <b>${fmt(o.px)}</b><br><small class="m">на ${fmt(o.v)} USDT</small></span><button data-o="${o.id}">Отменить</button></div>`).join("")}
+const match=o=>pos.find(q=>q.n==o.n&&q.d==o.d&&!!q.x==!!o.x);
+const sweep=()=>{orders=orders.filter(o=>!o.close||match(o))};
+function runOrders(){sweep();for(const o of [...orders]){const a=by(o.n),side=o.close?-o.d:o.d;
+ if(!orders.includes(o)||!a.c||a.st&&weekend(T)||!(side>0?a.c[2]<=o.px:a.c[1]>=o.px))continue;orders.splice(orders.indexOf(o),1);
+ if(!o.f){if(o.d>0)spotBuy(a,o.v,o.px," лимит");else if(hold[o.n])spotSell(a,o.q??hold[o.n].q,o.px," лимит");else continue}
+ else if(o.close){const q=match(o);if(!q)continue;const k=o.v&&o.v<q.m*.995?o.v/q.m:1,now=a.p;let t=q;
+  if(k<1){const paid=q.paid??q.m;t={...q,m:q.m*k,size:q.size*k,paid:paid*k};q.m-=t.m;q.size-=t.size;q.paid=paid-t.paid;pos.push(t)}
+  a.p=o.px;close(t,"Лимит");a.p=now}
+ else{const q=match(o),size=o.v*o.lv/o.px;ST.fee+=o.r-o.v;log(`Фьючерс: лимит исполнен, ${o.d>0?"лонг":"шорт"} ${o.n}, маржа ${fmt(o.v)}, по ${fmt(o.px)}`);
+  if(q){q.e=(q.e*q.size+o.px*size)/(q.size+size);q.size+=size;q.m+=o.v;q.paid=(q.paid??0)+o.r;q.lv=+(q.size*q.e/q.m).toFixed(2)}else pos.push({n:o.n,d:o.d,m:o.v,lv:o.lv,e:o.px,size,paid:o.r,x:o.x,sl:0,tp:0})}
+ say(`Лимитный ордер исполнен: ${o.n} по ${fmt(o.px)}`)}}
+function drawOrders(){const k=orders.map(o=>o.id).join();if(k==osig)return;osig=k;$("ords").innerHTML=(orders.length?"<p><b>Лимитные ордера</b></p>":"")+orders.map(o=>`<div class="it"><span><b>${o.n}</b> ${o.f?(o.close?"закрытие ":"добавление в ")+(o.d>0?"лонг":"шорт"):o.d>0?"покупка":"продажа"} по <b>${fmt(o.px)}</b><br><small class="m">${o.v?"на "+fmt(o.v)+" USDT":"весь объём"}</small></span><button data-o="${o.id}">Отменить</button></div>`).join("")}
+let ed=null,items_=[];
+const edPos=()=>ed&&!ed.s&&match(ed);
+function openEd(x){ed=x.s?{n:x.n,s:1}:{n:x.n,d:x.q.d,x:x.q.x};const q=edPos(),F=!ed.s,inp=(id,t,v)=>`<input id="${id}" inputmode="decimal" placeholder="${t}" value="${v||""}" style="flex:1;min-width:0">`;
+ $("ed").hidden=false;$("ed").innerHTML=`<p><b>${x.n} · ${F?(q.d>0?"лонг":"шорт"):"спот"}</b></p>`+(F?`<div class="row">${inp("esl","Стоп-лосс",q.sl)}${inp("etp","Тейк-профит",q.tp)}<button data-a="st">Сохранить</button></div>`:"")+
+ `<div class="row">${inp("epx","Цена лимита")}${inp("eam",F?"Маржа, USDT":"Сумма, USDT")}</div><div class="row"><button data-a="add">${F?"Добавить по лимиту":"Купить по лимиту"}</button><button data-a="cut">${F?"Закрыть по лимиту":"Продать по лимиту"}</button><button data-a="x">Скрыть</button></div><p class="m"><small>При продаже или закрытии пустая сумма означает весь объём.</small></p>`}
+function edAct(act){const val=id=>parseFloat(($(id).value||"").replace(",","."))||0,a=by(ed.n),q=edPos(),hide=()=>{ed=null;$("ed").hidden=true};
+ if(act=="x")return hide();if(ed.s?!hold[ed.n]:!q)return hide();
+ if(act=="st"){const sl=val("esl"),tp=val("etp");if(sl&&(a.p-sl)*q.d<=0||tp&&(tp-a.p)*q.d<=0)return say("Стоп или тейк стоит не с той стороны цены");q.sl=sl;q.tp=tp;say("Стоп и тейк сохранены")}
+ else{const px=val("epx"),v=val("eam"),add=act=="add",d=ed.s?(add?1:-1):ed.d,side=ed.s?d:add?d:-d;
+  if(!px||(a.p-px)*side<=0)return say(side>0?"Цена должна быть ниже текущей":"Цена должна быть выше текущей");
+  const lv=q?q.lv:1,r=!add?0:ed.s?v:v*(1+lv*ff(a,lv));
+  if(add&&(!v||r>free()+1e-9))return say(v?"Не хватает свободных USDT":"Укажи сумму");
+  cash-=r;orders.push({id:Date.now()+R(),n:ed.n,d,px,v,r,f:!ed.s,close:!ed.s&&!add,x:ed.x,lv,q:ed.s&&v?v/px:undefined});say(`Лимитный ордер выставлен по ${fmt(px)}`)}
+ save();ui()}
+function closeAll(){let skip=0;for(const q of [...pos]){if(by(q.n).st&&weekend(T))skip++;else close(q,"Закрыто")}
+ for(const n of Object.keys(hold)){const a=by(n);if(a.st&&weekend(T))skip++;else spotSell(a,hold[n].q,a.p,"")}
+ say(skip?"Крипта закрыта, акции ждут открытия биржи":"Все позиции закрыты");save();ui()}
+function crowd(){const S=EC.s||(EC.s={}),cl=(v,m)=>Math.max(-m,Math.min(m,v));for(const a of A){if(a.mc||a.dead)continue;const o=S[a.n]||(S[a.n]=[a.p,50+G()*6,50+G()*6]);o[0]+=(a.p-o[0])/72;const m=Math.log(a.p/o[0])/(a.sd*3);
+ [52+cl(m*12,28),50-cl(m*9,25)+(A[0].cyc%2?6:-6)].forEach((t,i)=>o[i+1]=Math.max(10,Math.min(90,o[i+1]+(t-o[i+1])*.15+G()*1.2)))}}
+function drawLS(){const S=EC.s||{},el=$("ls");el.hidden=!!cur.mc;if(cur.mc)return;const o=S[cur.n]||[0,50,50],all=A.filter(a=>!a.mc&&!a.dead&&!a.st==!cur.st&&S[a.n]),avg=all.length?all.reduce((s,a)=>s+S[a.n][1],0)/all.length:50;
+ const bar=(t,v)=>{v=Math.round(v);return `<div style="margin-top:6px"><small class="m">${t}</small><div style="display:flex;justify-content:space-between"><small class="g">Лонг ${v}%</small><small class="r">Шорт ${100-v}%</small></div><div style="height:6px;background:#f23645"><div style="height:6px;width:${v}%;background:#22ab94"></div></div></div>`};
+ el.innerHTML="<b>Лонги и шорты</b>"+bar(cur.n+": толпа",o[1])+bar(cur.n+": крупные игроки",o[2])+bar(cur.st?"Все акции":"Весь крипторынок",avg)}
 function order(d){
  const a=cur,v=+$("amt").value;if(!(v>0))return say("Введите сумму больше нуля");
  if(a.st&&weekend(T))return say("Биржа акций закрыта на выходных");
@@ -308,10 +355,10 @@ function drawList(){const q=$("q").value.toUpperCase();["kc","ks","km"].forEach(
  $("list").innerHTML=A.filter(a=>(kind==2?a.mc:!a.mc&&a.st==kind)&&a.n.includes(q)).map(a=>{const c=(a.p/a.d0-1)*100;return `<div class="it" data-n="${a.n}" tabindex="0"><span><b>${a.n}</b> <small class="m">${cap(a.p*a.sup)}, ×${a.max}</small></span><span class="${c<0?"r":"g"}">${fmt(a.p)} ${c.toFixed(1)}%</span></div>`}).join("")}
 function drawNews(){$("news").innerHTML=news.map(n=>`<div class="it"><span><b>${n.text}</b><br>${n.body||""}<br><small class="m">${stamp(n.T)}</small></span><b class="${n.dir<0?"r":"g"}">${n.dir<0?"▼":"▲"}</b></div>`).join("")||'<p class="m">Пока тихо. Новости выходят 2–3 раза в неделю.</p>'}
 let sig="";
-function drawPos(){drawOrders();
+function drawPos(){sweep();drawOrders();drawLS();$("ca").hidden=!pos.length&&!Object.keys(hold).length;
  const items=[...Object.entries(hold).map(([n,h])=>({n,s:1,h})),...pos.map((q,i)=>({n:q.n,q,i}))];
  const k=items.map(x=>x.n+(x.s?"s":x.i)).join();
- if(k!=sig){sig=k;$("pos").innerHTML=items.map((x,j)=>`<div class="it" data-n="${x.n}"><span id="pi${j}"></span><button ${x.s?`data-s="${x.n}"`:`data-f="${x.i}"`}>${x.s?"Продать всё":"Закрыть"}</button></div>`).join("")||'<p class="m">Открытых позиций нет.</p>'}
+ items_=items;if(k!=sig){sig=k;$("pos").innerHTML=items.map((x,j)=>`<div class="it" data-n="${x.n}"><span id="pi${j}"></span><div class="act"><button data-e="${j}">Изменить</button><button class="cl" ${x.s?`data-s="${x.n}"`:`data-f="${x.i}"`}>✕ Закрыть</button></div></div>`).join("")||'<p class="m">Открытых позиций нет.</p>'}
  let sum=0;items.forEach((x,j)=>{const a=by(x.n),q=x.q,p=x.s?x.h.q*a.p-x.h.cost:pnl(q),base=x.s?x.h.cost:q.m,cl=p<0?"r":"g",sg=p<0?"−":"+";sum+=p;
   const L=[`<b>${x.n}</b> ${x.s?"спот":(q.d>0?"лонг":"шорт")+" ×"+q.lv+(q.x?" кросс":" изол.")}`,`<b class="${cl}">${sg}${fmt(Math.abs(p))} USDT (${sg}${Math.abs(p/base*100).toFixed(1)}%)</b>`,`Вход <b>${fmt(x.s?x.h.cost/x.h.q:q.e)}</b>`,`Сейчас <b>${fmt(a.p)}</b>`,`${x.s?"Куплено":"Объём"}: <b>${qf(x.s?x.h.q:q.size)}</b>`,`На сумму <b>${fmt(x.s?x.h.cost:q.size*q.e)} USDT</b>`,...(x.s?[`Стоимость ${fmt(x.h.q*a.p)} USDT`]:[`Маржа ${fmt(q.m)}`,`Ликвидация ${liqText(q)}`,`Стоп ${q.sl?fmt(q.sl):"—"}`,`Тейк ${q.tp?fmt(q.tp):"—"}`])];
   $("pi"+j).innerHTML=L.map(t=>`<div>${t}</div>`).join("")});
@@ -319,7 +366,7 @@ function drawPos(){drawOrders();
 function ui(){
  const eq=cash+Object.entries(hold).reduce((s,[n,h])=>s+h.q*by(n).p,0)+pos.reduce((s,q)=>s+(q.x?q.m+pnl(q):Math.max(0,q.m+pnl(q))),0)+reserved();
  $("acc").innerHTML=`Баланс <b>${fmt(cash)}</b> USDT <span class="m">капитал ${fmt(eq)}, цель 1 000 000</span>`;
- const k=cur.st,f=fearGreed(k);$("fg").innerHTML=`Ставка <b>${rate.toFixed(2)}%</b> · Инфляция <b>${EC.infl.toFixed(1)}%</b><br>Страх и жадность (${k?"акции":"крипта"}): <b class="${f<40?"r":f>60?"g":""}">${f} ${f<20?"паника":f<40?"страх":f<=60?"нейтрально":f<=80?"жадность":"эйфория"}</b>`;
+ const k=cur.st,f=fearGreed(k);$("fg").innerHTML=`Ставка ФРС <b>${rate.toFixed(2)}%</b> · Инфляция США <b>${EC.infl.toFixed(1)}%</b><br>Страх и жадность (${k?"акции":"крипта"}): <b class="${f<40?"r":f>60?"g":""}">${f} ${f<20?"паника":f<40?"страх":f<=60?"нейтрально":f<=80?"жадность":"эйфория"}</b>`;
  $("clock").textContent=stamp(T)+(weekend(T)?" · выходной":"");
  $("title").innerHTML=`<b>${cur.n}/USDT</b> <span>${fmt(cur.p)}</span> <span class="m">капитализация ${cap(cur.p*cur.sup)}${k&&weekend(T)?", биржа закрыта":""}</span>`;
  if(!won&&cash>=1e6){won=true;$("spd").value=0;say("Победа! На балансе миллион USDT.");alertBox()}
@@ -366,7 +413,7 @@ $("lev").oninput=()=>{controls();est()};$("sl").oninput=$("tp").oninput=$("amt")
 const choose=n=>{cur=by(n);off=0;first=null;$("sl").value=$("tp").value=$("lp").value="";$("lev").value=2;controls();ui()};
 $("list").onclick=e=>{const d=e.target.closest("[data-n]");if(d)choose(d.dataset.n)};
 $("list").onkeydown=e=>{if(e.key=="Enter")$("list").onclick(e)};
-$("pos").onclick=e=>{const b=e.target.dataset;if(b.s){const a=by(b.s);if(a.st&&weekend(T))return say("Биржа закрыта");const h=hold[b.s];cash+=h.q*a.p*(1-sf(a));ST.fee+=h.q*a.p*sf(a);log(`Спот: продажа ${b.s} по ${fmt(a.p)}`,h.q*a.p*(1-sf(a))-h.cost);delete hold[b.s]}else if(b.f){const q=pos[b.f];if(by(q.n).st&&weekend(T))return say("Биржа закрыта");close(q,"Закрыто")}else{const d=e.target.closest("[data-n]");if(d)choose(d.dataset.n);return}sig="";save();ui()};
+$("pos").onclick=e=>{const b=e.target.dataset;if(b.e){openEd(items_[b.e])}else if(b.s){const a=by(b.s);if(a.st&&weekend(T))return say("Биржа закрыта");const h=hold[b.s];cash+=h.q*a.p*(1-sf(a));ST.fee+=h.q*a.p*sf(a);log(`Спот: продажа ${b.s} по ${fmt(a.p)}`,h.q*a.p*(1-sf(a))-h.cost);delete hold[b.s]}else if(b.f){const q=pos[b.f];if(by(q.n).st&&weekend(T))return say("Биржа закрыта");close(q,"Закрыто")}else{const d=e.target.closest("[data-n]");if(d)choose(d.dataset.n);return}sig="";save();ui()};
 $("q").oninput=drawList;$("kc").onclick=()=>{kind=0;drawList()};$("ks").onclick=()=>{kind=1;drawList()};$("km").onclick=()=>{kind=2;drawList()};
 let drag=null,pinch=null;const at=e=>({x:e.offsetX,y:e.offsetY}),pts=new Map,gap=()=>{const[p,q]=[...pts.values()];return Math.abs(p-q)||1};
 cv.onpointerdown=e=>{const m=at(e);mouse=m;pts.set(e.pointerId,m.x);cv.setPointerCapture(e.pointerId);if(pts.size==2){drag=null;pinch={d:gap(),z:zoom};return}if(tool){const pt={t:cv.geo.time(m.x),p:cv.geo.IY(m.y)},d=draws[cur.n]||(draws[cur.n]=[]);
@@ -382,9 +429,11 @@ fate();
 if(!T){T=480;plan=[600,2*1440+900,4*1440+700]}
 trace();
 if(hs==null){hs=T;const a=by("HOMYAK");a.p=a.d0=a.c0/a.sup;a.dead=a.fud=a.rugAt=a.ml=0}
-let armed=0;$("reset").onclick=()=>{if(!armed){armed=1;$("reset").textContent="Точно сбросить?";setTimeout(()=>{armed=0;$("reset").textContent="Новая игра"},3000);return}try{localStorage.removeItem(KEY)}catch(e){}cash=1000;H=[];ST={win:0,loss:0,stop:0,fee:0};hold={};pos=[];orders=[];news=[];won=false;T=480;plan=[600];A=[];mk(C,0);mk(S,1);mkm();start();EC=newEC();rate=4.5;hs=null;E=[null,null];fh=[[],[]];fate();trace();cur=A[0];sig="";draws={};controls();drawList();drawNews();ui()};
+let armed=0;$("reset").onclick=()=>{if(!armed){armed=1;$("reset").textContent="Точно сбросить?";setTimeout(()=>{armed=0;$("reset").textContent="Новая игра"},3000);return}try{localStorage.removeItem(KEY)}catch(e){}cash=1000;H=[];ST={win:0,loss:0,stop:0,fee:0};hold={};pos=[];orders=[];ed=null;$("ed").hidden=true;news=[];won=false;T=480;plan=[600];A=[];mk(C,0);mk(S,1);mkm();start();EC=newEC();rate=4.5;hs=null;E=[null,null];fh=[[],[]];fate();trace();cur=A[0];sig="";draws={};controls();drawList();drawNews();ui()};
 $("hb").onclick=()=>{drawHist();$("hd").showModal()};$("hx").onclick=()=>$("hd").close();
 controls();drawList();drawNews();ui();
+let caT=0;$("ca").onclick=()=>{const t=$("ca");if(caT){clearTimeout(caT);caT=0;t.textContent="Закрыть все позиции";closeAll()}else{t.textContent="Нажми ещё раз для подтверждения";caT=setTimeout(()=>{caT=0;t.textContent="Закрыть все позиции"},3000)}};
+$("ed").onclick=e=>{const a=e.target.dataset.a;if(a)edAct(a)};
 let n=0;setInterval(()=>{const s=+$("spd").value;if(!s)return;for(let i=0;i<s/4||(s==1&&n%4==0&&i<1);i++){if(s==1&&n%4)break;tick()}if(++n%4==0){drawList();save()}ui()},250);
 addEventListener("resize",draw);
 </script></body></html>
